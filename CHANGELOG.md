@@ -2,6 +2,24 @@
 
 Time Gate: Classic Reborn shares its engine with [Alone in the Dark: Classic Reborn](https://github.com/nayo186/AloneInTheDarkClassicReborn), built on [FITD](https://github.com/yaz0r/FITD) by yaz0r. The history of the engine is in those repositories; this one starts with the first release of *Time Gate*. Each fix is explained, with its cause, in `docs/baseline/BUGS.md` (letter G).
 
+## v1.0.3 (2026-12-01)
+
+The Windows SVGA CD is now supported, both CDs can be played straight from their image, and the on-screen controls on Android can be moved and resized.
+
+**New**
+
+- **The Windows SVGA CD** (*Time Gate: Knight's Chase*, 1996): its videos play at their full 640x480, its 640x400 backgrounds, masks and animations are shown, with its own menu, its music, its own language and its own saves (`Saves\Windows`). The file check knows its files (G72-G80).
+- **Play from the CD image**: choose the folder with the image of the French CD or of the Windows SVGA CD (`.iso`, or `.bin` + `.cue`) and everything is read from it, nothing to copy. A folder with the files copied still works (G81).
+
+**Fixes**
+
+- The **Infinite life** cheat did not work: hits now never take the knight's life (the deaths the story has prepared, such as traps, still kill) (G71).
+- Giving the ring to the old man could do nothing and leave the game stuck: stopped by the scene, the knight could end a few units out of the place the scene asks for, and could not move back (G82).
+
+**Android**
+
+- The **on-screen controls** can be moved and resized, and made more or less see-through: **F1 > Controls**, **Controller** tab, **Edit on-screen controls**; **Restore original layout** puts them back as they were (G70).
+
 ## v1.0.2 (2026-11-22)
 
 Improved backgrounds for every room, downloaded from the launcher, and a macOS fix.
