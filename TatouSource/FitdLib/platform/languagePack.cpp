@@ -169,11 +169,34 @@ static const std::vector<unsigned char>* discFile(const char* name)
     return &found->second;
 }
 
+// A file of the game folder. Time Gate's Windows edition, from its CD as it
+// is, has ITD_RESS.PAK and LISTHYB.PAK only in KNIGHTS\320 and \640 (its
+// installer copies one pair): without them at the top, the 320 ones (the
+// game draws in 320x200; the 640 pictures are shown over it, BUGS.md G76)
+static std::string homeFile(const char* name)
+{
+    const std::string path = matchFileCase(std::string(homePath) + name);
+    if (pathExists(path))
+        return path;
+    for (const char* lowResolution : { "ITD_RESS.PAK", "LISTHYB.PAK" })
+    {
+        bool same = strlen(name) == strlen(lowResolution);
+        for (size_t i = 0; same && name[i]; i++)
+            same = toupper((unsigned char)name[i]) == lowResolution[i];
+        if (!same)
+            continue;
+        const std::string inFolder = matchFileCase(std::string(homePath) + "320/" + lowResolution);
+        if (pathExists(inFolder))
+            return inFolder;
+    }
+    return path;
+}
+
 bool dataFileExists(const char* name)
 {
     if (!s_folder.empty() && (pathExists(matchFileCase(s_folder + name)) || imageFile(name)))
         return true;
-    if (pathExists(matchFileCase(std::string(homePath) + name)))
+    if (pathExists(homeFile(name)))
         return true;
     return !gameImageFolder().empty() && gameImageHasFile(gameImageFolder().c_str(), name);
 }
@@ -213,7 +236,7 @@ bool DataFile::open(const char* name)
         if ((m_memory = imageFile(name)))
             return true;
     }
-    m_file = fopen(matchFileCase(std::string(homePath) + name).c_str(), "rb");
+    m_file = fopen(homeFile(name).c_str(), "rb");
     if (m_file)
         return true;
     m_memory = discFile(name);

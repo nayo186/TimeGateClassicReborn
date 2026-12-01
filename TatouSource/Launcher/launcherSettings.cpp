@@ -346,6 +346,9 @@ std::vector<GameFilesSource> gameFilesSources(const std::string& folder)
     static const GameFilesOf games[kGames] = { GameFilesOf::Aitd1, GameFilesOf::Aitd2, GameFilesOf::Aitd3, GameFilesOf::TimeGate };
     GameFilesSource game, jack;
     game.game = games[install.game];
+    // Time Gate's Windows edition has other files (Shared/languageFolder.h)
+    if (game.game == GameFilesOf::TimeGate && !install.disc && timeGateWindowsEdition(install.gameData))
+        game.game = GameFilesOf::TimeGateWindows;
     jack.game = GameFilesOf::Jack;
     jack.prefix = "JACK/";
     bool hasJack = false;
@@ -440,6 +443,12 @@ static std::vector<GameLanguage> findTimeGateLanguages(const GameInstall& instal
         if (installed == language.pak)
             installedName = language.name;
     found.push_back({ kTimeGateInstalledLanguage, installedName });
+    // The Windows edition: only its own language (languageFolder.h)
+    if (timeGateWindowsEdition(install.gameData))
+    {
+        logLine("Time Gate: Windows edition (installed %s), no language folders over it", installed.c_str());
+        return found;
+    }
     const fs::path languages = ((!install.gog && !install.disc && s_debugMode) ? install.gameData : userDataFolder() / "TimeGate") / kLanguagesFolder;
     std::error_code ec;
     for (const auto& language : all)

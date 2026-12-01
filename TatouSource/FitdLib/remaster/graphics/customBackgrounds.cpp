@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <bx/timer.h>
 #include "common.h"  // after bx: windows.h min/max macros
+#include "timeGateWindows.h"
 #include "timeGateVideo.h"
 #include "consoleLog.h"
 #include "userFolder.h"
@@ -82,13 +83,153 @@ struct CustomFile
     fs::path path;                // the loose file
     std::string packName;         // or the file in a pack ("AITD1/Backgrounds/CAMERA00_000.jpg")
     fs::file_time_type time;      // of the loose file, or of the pack
+    // or the game's own 640x400 picture or mask: Time Gate's Windows edition
+    // (an entry of CAMERXnn or CYMERXnn, BUGS.md G76)
+    std::string editionPak;
+    int editionEntry = -1;
 
+    bool edition() const { return editionEntry >= 0; }
     // Tells the decoded pictures apart
-    std::string key() const { return path.empty() ? "pack:" + packName : path.string(); }
-    std::string extension() const { return path.empty() ? fs::u8path(packName).extension().string() : path.extension().string(); }
+    std::string key() const
+    {
+        if (edition())
+            return "edition:" + editionPak + ":" + std::to_string(editionEntry);
+        return path.empty() ? "pack:" + packName : path.string();
+    }
+    std::string extension() const
+    {
+        if (edition())
+            return " (640x400 of the game)";
+        return path.empty() ? fs::u8path(packName).extension().string() : path.extension().string();
+    }
     // For the log
-    std::string label() const { return path.empty() ? packName + " (texture pack)" : path.string(); }
+    std::string label() const
+    {
+        if (edition())
+            return editionPak + " " + std::to_string(editionEntry) + " (640x400 of the game)";
+        return path.empty() ? packName + " (texture pack)" : path.string();
+    }
 };
+
+// ---- Time Gate's Windows edition: its 640x400 pictures (BUGS.md G76) ---------
+// The game draws in 320x200 with the edition's 320 files; its 640x400 ones,
+// the same pictures drawn at twice the size, are shown over them as the
+// player's pictures are (the player's own and a texture pack, with "Custom
+// backgrounds" on, come first). Camera pictures in CAMERXnn and CYMERXnn
+// (the same table and order as CAMERAnn, core/timeGateWindows.h, with the
+// masks at 640x400). Not the full-screen pictures of its 640 ITD_RESS: the
+// game builds its menus with pieces over them (the coins, the icons), and
+// that of this CD even has another seal in the coins' menu (dated 2024):
+// over the 320 pieces the buttons showed one by one (BUGS.md G76).
+
+static const int kEditionWidth = 640;
+static const int kEditionHeight = 400;
+static const int kEditionPictureSize = kEditionWidth * kEditionHeight + 256 * 3;
+
+// The edition has its 640 pictures (checked once: the game folder never changes)
+static bool editionPictures()
+{
+    static int s_has = -1;
+    if (s_has < 0)
+        s_has = (g_gameId == TIMEGATE && dataFileExists("CAMERX00.PAK")) ? 1 : 0;
+    return s_has == 1;
+}
+
+// The 640 pak of a camera pak: CAMERAnn -> CAMERXnn, CYMERAnn -> CYMERXnn
+static std::string editionCameraPak(const char* pakName)
+{
+    std::string name = pakName;
+    if (name.size() == 8 && (name.compare(0, 6, "CAMERA") == 0 || name.compare(0, 6, "CYMERA") == 0))
+        name[5] = 'X';
+    else
+        name.clear();
+    return name;
+}
+
+// The game's 640 picture of an original one, if the edition has it
+static CustomFile editionFile(const char* pakName, int index, bool sequence)
+{
+    CustomFile file;
+    if (sequence || !editionPictures())
+        return file;
+    const std::string pak = editionCameraPak(pakName);
+    TimeGateCameraEntries pieces;
+    if (pak.empty() || !timeGateCameraEntries(pak.c_str(), index, pieces))
+        return file;
+    const int entry = pieces.picture;
+    if (getPakSize(pak.c_str(), entry) != kEditionPictureSize)
+        return file;
+    file.found = true;
+    file.editionPak = pak;
+    file.editionEntry = entry;
+    return file;
+}
+
+// The game's 640 mask of a camera's mask (10 for each room it sees)
+static CustomFile editionMaskFile(const char* pakName, int index, int roomId, int maskId)
+{
+    CustomFile file;
+    const std::string pak = editionCameraPak(pakName);
+    TimeGateCameraEntries pieces;
+    if (!editionPictures() || pak.empty() || maskId >= 10 || !timeGateCameraEntries(pak.c_str(), index, pieces))
+        return file;
+    const int entry = roomId * 10 + maskId;
+    if (entry >= pieces.masks)
+        return file;
+    file.found = true;
+    file.editionPak = pak;
+    file.editionEntry = pieces.firstMask + entry;
+    return file;
+}
+
+// The pixels of the game's 640 picture (RGBA, with its palette) or mask
+// (grey: 255 where it covers), as stbi gives them (malloc)
+static unsigned char* loadEditionPixels(const CustomFile& file, int* width, int* height, int components)
+{
+    const int size = getPakSize(file.editionPak.c_str(), file.editionEntry);
+    unsigned char* data = size > 0 ? (unsigned char*)loadPak(file.editionPak.c_str(), file.editionEntry) : nullptr;
+    if (!data)
+        return nullptr;
+    *width = kEditionWidth;
+    *height = kEditionHeight;
+    unsigned char* pixels = (unsigned char*)calloc((size_t)kEditionWidth * kEditionHeight, components);
+    if (pixels && components == 4 && size == kEditionPictureSize)
+    {
+        const unsigned char* palette = data + kEditionWidth * kEditionHeight;
+        for (int i = 0; i < kEditionWidth * kEditionHeight; i++)
+        {
+            memcpy(pixels + (size_t)i * 4, palette + data[i] * 3, 3);
+            pixels[(size_t)i * 4 + 3] = 255;
+        }
+    }
+    else if (pixels && components == 1 && size >= 12)
+    {
+        // As the game's masks (core/camera.cpp, readMaskEntry), 640 wide: a
+        // box, then each row's runs of skipped and covered pixels; here each
+        // run is two 16-bit numbers (a row of 640 does not fit in a byte)
+        const int x1 = READ_LE_U16(data), y1 = READ_LE_U16(data + 2), rows = READ_LE_U16(data + 10);
+        int position = 12;
+        for (int row = 0; row < rows && position + 2 <= size; row++)
+        {
+            const int runs = READ_LE_U16(data + position);
+            position += 2;
+            if (position + runs * 4 > size)
+                break;
+            int offset = x1 + (y1 + row) * kEditionWidth;
+            for (int run = 0; run < runs; run++)
+            {
+                offset += READ_LE_U16(data + position);
+                const int covered = READ_LE_U16(data + position + 2);
+                position += 4;
+                for (int m = 0; m < covered; m++, offset++)
+                    if (offset >= 0 && offset < kEditionWidth * kEditionHeight)
+                        pixels[offset] = 255;
+            }
+        }
+    }
+    free(data);
+    return pixels;
+}
 
 static CustomFile findCustom(const std::string& folderName, const char* packFolder, const std::string& base,
                              const char* const* extensions, int extensionCount)
@@ -125,13 +266,24 @@ static CustomFile findCustom(const std::string& folderName, const char* packFold
 static CustomFile customFile(const std::string& base)
 {
     static const char* const kExtensions[] = { ".png", ".jpg", ".jpeg", ".PNG", ".JPG", ".JPEG" };
+    if (!g_settings.graphics.customBackgrounds)
+        return CustomFile();
     return findCustom(folder(customPicturesFolder()), kPicturesFolder, base, kExtensions, 6);
+}
+
+// The picture shown over an original one: the player's, else the game's 640
+static CustomFile replacementFile(const char* pakName, int index, bool sequence)
+{
+    const CustomFile file = customFile(pictureBase(pakName, index, sequence));
+    return file.found ? file : editionFile(pakName, index, sequence);
 }
 
 // The player's file of that mask ("CAMERA00_000_mask_0_1.png")
 static CustomFile customMaskFile(const std::string& name)
 {
     static const char* const kNoExtension[] = { "" };
+    if (!g_settings.graphics.customBackgrounds)
+        return CustomFile();
     return findCustom(folder(customMasksFolder()), kMasksFolder, name, kNoExtension, 1);
 }
 
@@ -139,6 +291,8 @@ static CustomFile customMaskFile(const std::string& name)
 // nullptr (stbi_failure_reason)
 static unsigned char* loadCustomPixels(const CustomFile& file, int* width, int* height, int components)
 {
+    if (file.edition())
+        return loadEditionPixels(file, width, height, components);
     int channels;
     if (!file.path.empty())
         return stbi_load(file.path.string().c_str(), width, height, &channels, components);
@@ -197,6 +351,12 @@ struct Picture
 static Picture s_camera;
 static Picture s_screen;
 static bool s_screenOnScreen = false;
+
+// The picture at its own size (onFullPictureShown): its texture, and
+// whether s_screen shows it now
+static bgfx::TextureHandle s_videoTexture = BGFX_INVALID_HANDLE;
+static int s_videoWidth = 0, s_videoHeight = 0;
+static bool s_videoShown = false;
 
 // ---- Pictures decoded in the background ------------------------------------------
 // Decoding an HD picture takes ~130 ms (2880x2160): done by the job threads,
@@ -352,16 +512,23 @@ static void dropDecoded()
     s_decodedMasks.clear();
 }
 
+// Something replaces the original pictures: the player's (the option on) or
+// the game's own 640 ones
+static bool replacing()
+{
+    return g_settings.graphics.customBackgrounds || editionPictures() || s_videoShown;
+}
+
 // Reads ahead the HD pictures of the other cameras of the current room
 static void prefetchRoomCameras()
 {
-    if (!g_settings.graphics.customBackgrounds || currentRoom < 0 || currentRoom >= (int)roomDataTable.size())
+    if (!replacing() || currentRoom < 0 || currentRoom >= (int)roomDataTable.size())
         return;
     char pakName[16];
     snprintf(pakName, sizeof(pakName), "CAMERA%02d", g_currentFloor);
     for (const u16 camera : roomDataTable[currentRoom].cameraIdxTable)
     {
-        const CustomFile file = customFile(pictureBase(pakName, camera, false));
+        const CustomFile file = replacementFile(pakName, camera, false);
         if (file.found)
             requestDecode(file);
     }
@@ -369,8 +536,11 @@ static void prefetchRoomCameras()
 
 static void dropCustom(Picture& picture)
 {
-    if (bgfx::isValid(picture.custom))
+    // The video's texture stays: it is used again with the next frame
+    if (bgfx::isValid(picture.custom) && picture.custom.idx != s_videoTexture.idx)
         bgfx::destroy(picture.custom);
+    if (&picture == &s_screen)
+        s_videoShown = false;
     picture.custom = BGFX_INVALID_HANDLE;
     picture.customWidth = picture.customHeight = 0;
 }
@@ -382,7 +552,7 @@ static void loadCustom(Picture& picture)
     if (!picture.known())
         return;
 
-    const CustomFile file = customFile(pictureBase(picture.pakName, picture.index, picture.sequence));
+    const CustomFile file = replacementFile(picture.pakName, picture.index, picture.sequence);
     if (!file.found)
         return;
     picture.customTime = file.time;
@@ -448,7 +618,7 @@ static bool setPicture(Picture& picture, const char* pakName, int index, const u
     if (same)
         return false;
     picture.customChecked = false;
-    if (g_settings.graphics.customBackgrounds)
+    if (replacing())
         loadCustom(picture);
     else
         dropCustom(picture);
@@ -458,9 +628,10 @@ static bool setPicture(Picture& picture, const char* pakName, int index, const u
 // A picture saved, added or removed while playing
 static void pollCustom(Picture& picture)
 {
-    if (!picture.known())
+    // A video's own frame is no file to look for again
+    if (!picture.known() || (&picture == &s_screen && s_videoShown))
         return;
-    const CustomFile file = customFile(pictureBase(picture.pakName, picture.index, picture.sequence));
+    const CustomFile file = replacementFile(picture.pakName, picture.index, picture.sequence);
     if (!file.found)
     {
         if (bgfx::isValid(picture.custom))
@@ -512,10 +683,17 @@ static void dropMasks()
 }
 
 // The player's mask: any size (the size of the custom picture), white covers
+// The mask over an original one: the player's, else the game's 640
+static CustomFile replacementMask(int roomId, int maskId)
+{
+    const CustomFile file = customMaskFile(maskName(s_camera.pakName, s_camera.index, roomId, maskId));
+    return file.found ? file : editionMaskFile(s_camera.pakName, s_camera.index, roomId, maskId);
+}
+
 static void loadMask(CameraMask& mask)
 {
     dropMask(mask);
-    const CustomFile file = customMaskFile(maskName(s_camera.pakName, s_camera.index, mask.roomId, mask.maskId));
+    const CustomFile file = replacementMask(mask.roomId, mask.maskId);
     if (!file.found)
         return;
     mask.customPresent = true;
@@ -626,6 +804,44 @@ static void onSequenceFrameShown(const char* pakName, int frame, const unsigned 
     }
 }
 
+// A picture at its own size of what the screen shows (Time Gate's Windows
+// edition: a video's frame, 640x480, BUGS.md G78; the coins' menu, 640x400,
+// G79): shown over the 320x200 one unless the player has a picture of it, in
+// one texture updated with each one
+static void onFullPictureShown(const char* name, int frame, const unsigned char* rgba, int width, int height,
+    const unsigned char* screen)
+{
+    // The player's own picture of this frame wins (onSequenceFrameShown)
+    if (bgfx::isValid(s_screen.custom) && s_screen.custom.idx != s_videoTexture.idx)
+        return;
+    if (!bgfx::isValid(s_videoTexture) || s_videoWidth != width || s_videoHeight != height)
+    {
+        if (bgfx::isValid(s_videoTexture))
+            bgfx::destroy(s_videoTexture);
+        s_videoTexture = bgfx::createTexture2D((uint16_t)width, (uint16_t)height, false, 1, bgfx::TextureFormat::RGBA8,
+            BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
+        s_videoWidth = width;
+        s_videoHeight = height;
+    }
+    bgfx::updateTexture2D(s_videoTexture, 0, 0, 0, 0, (uint16_t)width, (uint16_t)height,
+        bgfx::copy(rgba, (uint32_t)width * height * 4));
+    // Its 320x200 picture, as the original of the shown one (nothing else of
+    // it changes: no moment without the big picture)
+    if (screen && s_screen.known() && bgfx::isValid(s_screen.original))
+    {
+        memcpy(s_screen.originalPixels, screen, sizeof(s_screen.originalPixels));
+        bgfx::updateTexture2D(s_screen.original, 0, 0, 0, 0, 320, 200, bgfx::copy(screen, 320 * 200));
+    }
+    s_screen.custom = s_videoTexture;
+    s_screen.customWidth = width;
+    s_screen.customHeight = height;
+    s_screen.customOriginalShape = (width * 10 == height * 16);
+    s_screen.customChecked = true;
+    if (!s_videoShown && frame == 0)
+        printf(MAIN_TAG "Picture %s %d at its own size (%dx%d) shown over the screen\n", name, frame, width, height);
+    s_videoShown = true;
+}
+
 static void onScreenPictureShown(const char* pakName, int index)
 {
     const int size = getPakSize(pakName, index);
@@ -668,7 +884,7 @@ static void screenUploaded(const unsigned char* screen)
 
 static void update()
 {
-    if (!g_settings.graphics.customBackgrounds)
+    if (!replacing())
     {
         dropCustom(s_camera);
         dropCustom(s_screen);
@@ -699,7 +915,7 @@ static void update()
 
     for (CameraMask& mask : s_masks)
     {
-        const CustomFile file = customMaskFile(maskName(s_camera.pakName, s_camera.index, mask.roomId, mask.maskId));
+        const CustomFile file = replacementMask(mask.roomId, mask.maskId);
         if (!file.found)
         {
             if (mask.customPresent)
@@ -716,7 +932,7 @@ static void update()
 // screen, otherwise the camera background during gameplay
 static const Picture* activePicture()
 {
-    if (!g_settings.graphics.customBackgrounds)
+    if (!replacing() && !s_videoShown)
         return nullptr;
     if (s_screenOnScreen && bgfx::isValid(s_screen.custom) && bgfx::isValid(s_screen.original))
         return &s_screen;
@@ -759,7 +975,7 @@ static void maskCreated(int roomId, int maskId, const unsigned char* shape, int 
             if (bgfx::isValid(mask.custom))
                 return;
             dropMask(mask);
-            if (g_settings.graphics.customBackgrounds)
+            if (replacing())
                 loadMask(mask);
             return;
         }
@@ -769,7 +985,7 @@ static void maskCreated(int roomId, int maskId, const unsigned char* shape, int 
     mask.maskId = maskId;
     mask.shape.assign(shape, shape + 320 * 200);
     s_masks.push_back(mask);
-    if (g_settings.graphics.customBackgrounds)
+    if (replacing())
         loadMask(s_masks.back());
 }
 
@@ -899,6 +1115,7 @@ void customBackgroundsRegister()
     g_onCameraBackgroundReady = onCameraBackgroundReady;
     g_onScreenPictureShown = onScreenPictureShown;
     g_onSequenceFrameShown = onSequenceFrameShown;
+    g_onFullPictureShown = onFullPictureShown;
     g_onFrameStart = update;
     g_getBackgroundPicture = backgroundPicture;
     g_getMaskPicture = maskPicture;
@@ -942,10 +1159,12 @@ static std::atomic<int> s_exportCount(0);
 
 static bool exportPicture(const std::string& outFolder, const char* pakName, int index, const palette_t& palette, int gameId)
 {
-    const int size = getPakSize(pakName, index);
+    // Time Gate's Windows edition keeps a camera's picture elsewhere in its file
+    const int entry = timeGateCameraPictureEntry(pakName, index);
+    const int size = getPakSize(pakName, entry);
     if (size < 64000)
         return false;
-    char* data = loadPak(pakName, index);
+    char* data = loadPak(pakName, entry);
     if (!data)
         return false;
     const unsigned char* pixels = (const unsigned char*)data + pictureOffset(size);
@@ -1089,7 +1308,9 @@ static void exportAll(int gameId)
         {
             char pakName[16];
             snprintf(pakName, sizeof(pakName), "%s%02d", prefix, floor);
-            const unsigned int count = PAK_getNumFiles(pakName);
+            // Time Gate's Windows edition: the cameras of its table, not its entries
+            const unsigned int count = (strcmp(prefix, "CAMERA") == 0 || strcmp(prefix, "CYMERA") == 0)
+                ? (unsigned int)timeGateCameraCount(pakName) : PAK_getNumFiles(pakName);
             if (count == 0 || count > 4096)
                 continue;
             for (unsigned int index = 0; index < count; index++)
@@ -1252,6 +1473,7 @@ static bool writeMask(const std::string& maskFolder, const std::string& guideFol
 static std::vector<unsigned char> loadCameraPixels(const char* pakName, int index)
 {
     std::vector<unsigned char> pixels;
+    index = timeGateCameraPictureEntry(pakName, index);   // the Windows edition's place of it
     const int size = getPakSize(pakName, index);
     if (size < 64000)
         return pixels;
@@ -1405,7 +1627,7 @@ static int exportTimeGateMasks(int floor, const palette_t& palette, const std::s
     snprintf(cameraPak, sizeof(cameraPak), "CAMERA%02d", floor);
     if (!dataFileExists((std::string(cameraPak) + ".PAK").c_str()))
         return 0;
-    const unsigned int cameras = PAK_getNumFiles(cameraPak);
+    const unsigned int cameras = (unsigned int)timeGateCameraCount(cameraPak);
     std::vector<unsigned char> shape(320 * 200);
     for (unsigned int camera = 0; camera < cameras && camera < 100; camera++)
     {
@@ -1414,18 +1636,25 @@ static int exportTimeGateMasks(int floor, const palette_t& palette, const std::s
             char maskPak[16], picturePak[16];
             snprintf(maskPak, sizeof(maskPak), second ? "NK%02d%02d00" : "MK%02d%02d00", floor, (int)camera);
             snprintf(picturePak, sizeof(picturePak), second ? "CYMERA%02d" : "CAMERA%02d", floor);
-            if (!dataFileExists((std::string(maskPak) + ".PAK").c_str()))
+            // The Windows edition: the masks after the picture in its file
+            // (timeGateWindows.h, BUGS.md G73)
+            TimeGateCameraEntries pieces;
+            const bool windows = timeGateCameraEntries(picturePak, (int)camera, pieces);
+            if (windows)
+                snprintf(maskPak, sizeof(maskPak), "%s", picturePak);
+            else if (!dataFileExists((std::string(maskPak) + ".PAK").c_str()))
                 continue;
             const std::vector<unsigned char> picture = loadCameraPixels(picturePak, (int)camera);
             // A camera without a second picture (black in CYMERAnn): its NK
             // masks are never used
             if (second && (picture.empty() || std::all_of(picture.begin(), picture.end(), [&](unsigned char p) { return p == picture[0]; })))
                 continue;
-            const unsigned int entries = PAK_getNumFiles(maskPak);
+            const unsigned int entries = windows ? (unsigned int)pieces.masks : PAK_getNumFiles(maskPak);
+            const int first = windows ? pieces.firstMask : 0;
             for (unsigned int entry = 0; entry < entries && entry < 640; entry++)
             {
-                const int size = getPakSize(maskPak, (int)entry);
-                unsigned char* data = size >= 12 ? (unsigned char*)loadPak(maskPak, (int)entry) : nullptr;
+                const int size = getPakSize(maskPak, first + (int)entry);
+                unsigned char* data = size >= 12 ? (unsigned char*)loadPak(maskPak, first + (int)entry) : nullptr;
                 if (!data)
                     continue;
                 const int x1 = READ_LE_U16(data), y1 = READ_LE_U16(data + 2);

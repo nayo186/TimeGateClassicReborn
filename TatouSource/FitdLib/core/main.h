@@ -177,6 +177,8 @@ extern const unsigned char defaultPaletteAITD3[0x30];
 int isInViewList(int value);
 // Loads the camera picture (CAMERAnn.PAK) into the background
 void loadCamera(int cameraIdx);
+// Time Gate: the camera shows its second picture (CYMERAnn.PAK, BUGS.md G40)
+bool timeGateSecondPicture(int cameraIdx);
 // Loads the foreground masks of a camera (Jack and later: MASKnn.PAK)
 void loadMask(int cameraIdx);
 // Jack and later: whether mask maskIdx of the camera's viewed room viewedRoom (its place in the camera's list) covers screen pixel (x, y)

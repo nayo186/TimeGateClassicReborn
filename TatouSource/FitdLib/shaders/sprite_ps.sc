@@ -8,9 +8,12 @@ $input v_texcoord0
 // is black, not see-through)
 USAMPLER2D(s_spriteTexture, 0);
 
+uniform vec4 u_spriteSize;   // xy: the layer's size (320 x 200; 640 x 400 for
+                             // Time Gate's Windows edition, BUGS.md G80)
+
 void main()
 {
-    vec2 position = vec2(v_texcoord0.xy) * vec2(320, 200);
+    vec2 position = vec2(v_texcoord0.xy) * u_spriteSize.xy;
     uvec4 texel = texelFetch(s_spriteTexture, ivec2(position), 0);
     if (texel.g == 0u)
         discard;

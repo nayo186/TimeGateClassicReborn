@@ -61,3 +61,6 @@ extern hqrEntryStruct<sHybrid>* HQ_Hybrides;
 // the background that moves), the entity of its first frame; over a player's
 // picture only the change from it is drawn (osystem_drawSpriteLayer)
 void AffHyb(int index, int X, int Y, sHybrid* pHybrid, int referenceIndex = -1);
+// Draws entity `index` of a hybrid made for 640 x 400 (Time Gate's Windows
+// edition, a camera's animation over its 640 picture, BUGS.md G80)
+void AffHyb640(int index, sHybrid* pHybrid);

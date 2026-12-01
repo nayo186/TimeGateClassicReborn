@@ -14,6 +14,9 @@
 // the bits say how many times each colour goes on (or, in a picture of
 // changes, how many points stay). Time Gate's 45 videos use 2, 4 and 6.
 // The sound plays as one sample and the pictures follow it.
+// The Windows edition has the same videos as Smacker files instead
+// (ANIM2D\AN<n>.SMK, 640x480, util/smackerVideo.h, BUGS.md G72): shown
+// made 320x200 like these, at their own pace.
 ///////////////////////////////////////////////////////////////////////////////
 
 #include "common.h"
@@ -23,6 +26,10 @@
 #include "coreHooks.h"
 #include "gameFolder.h"
 #include "settings.h"
+#include "smackerVideo.h"
+
+#include <functional>
+#include <string>
 
 #include <cstring>
 #include <vector>
@@ -219,7 +226,7 @@ namespace
         if (!file.open(video.name.c_str()))
         {
             if (!quiet)
-                printf(MAIN_WARN "Time Gate video %s not found" CON_RESET "\n", video.name.c_str());
+                printf(MAIN_TAG "Time Gate video %s not found\n", video.name.c_str());
             return false;
         }
         std::vector<u8>& data = video.data;
@@ -249,6 +256,56 @@ namespace
             p += 6 + size;
         }
         return true;
+    }
+
+    // The Windows edition's video (BUGS.md G72): ANIM2D\AN<n>.SMK, Smacker,
+    // 640x480, in the game folder, or beside it as on the CD (the game's
+    // files are in its KNIGHTS folder, the videos in ANIM2D next to it)
+    bool readSmacker(int number, SmackerVideo& video, std::string& name, bool quiet)
+    {
+        for (const char* folder : { "ANIM2D/", "../ANIM2D/" })
+        {
+            name = std::string(folder) + "AN" + std::to_string(number) + ".SMK";
+            DataFile file;
+            if (!file.open(name.c_str()))
+                continue;
+            std::vector<u8> data((size_t)file.size());
+            data.resize(file.read(data.data(), data.size()));
+            if (video.open(std::move(data)))
+                return true;
+            printf(MAIN_WARN "Time Gate video %s: not a Smacker video this game knows" CON_RESET "\n", name.c_str());
+            return false;
+        }
+        if (!quiet)
+            printf(MAIN_WARN "Time Gate video AN%d not found (cd/TIMEGATE/AN%d.MUX, ANIM2D/AN%d.SMK)" CON_RESET "\n",
+                number, number, number);
+        return false;
+    }
+
+    // A Smacker picture made the game's 320x200 (the pixel in the middle of
+    // each part of it) and its colours
+    void shrinkSmacker(const SmackerVideo& video, std::vector<u8>& frame, palette_t& palette)
+    {
+        const int width = video.width(), height = video.height();
+        const u8* pixels = video.pixels();
+        for (int y = 0; y < kHeight; y++)
+        {
+            const u8* row = pixels + (size_t)((2 * y + 1) * height / (2 * kHeight)) * width;
+            for (int x = 0; x < kWidth; x++)
+                frame[(size_t)y * kWidth + x] = row[(2 * x + 1) * width / (2 * kWidth)];
+        }
+        copyPalette((void*)video.palette(), palette);
+    }
+
+    // The sound of a whole Smacker video (its pictures are not decoded)
+    std::vector<u8> smackerSound(SmackerVideo& video)
+    {
+        std::vector<u8> pcm;
+        while (video.nextFrame(pcm, false))
+        {
+        }
+        video.rewind();
+        return pcm;
     }
 
     // The chosen language's voice for a video whose picture is the installed
@@ -297,17 +354,140 @@ namespace
         }
         return sound;
     }
+
+    // The next frame of a video: its picture and colours (newPalette when
+    // they change with it) and when it is due, in 60ths of a second from the
+    // start. False at the end
+    using NextFrame = std::function<bool(std::vector<u8>& frame, palette_t& palette, bool& newPalette, unsigned int& due)>;
+
+    // A video's frame at its own size, RGBA (the Windows edition's, 640x480)
+    struct FullFrame
+    {
+        std::vector<u8> rgba;
+        int width = 0, height = 0;
+    };
+
+    // Plays a video: its sound (the modder's, else the language's voice,
+    // else its own) and its frames, each shown when its time comes. Esc,
+    // Enter or a click skips it. Returns whether it was skipped
+    bool showVideo(int number, const std::string& name, const std::vector<u8>& ownSound, const NextFrame& next,
+        const FullFrame* full = nullptr)
+    {
+        ScreenOverPlay screenOverPlay;   // a 4:3 screen in the zoomed aspect ratios (widescreen.cpp)
+        const std::string pictures = "AN" + std::to_string(number);   // its folder of pictures, sequences/AN<n>
+
+        SaveTimerAnim();
+        const palette_t gamePalette = currentGamePalette;
+        // Its frames have no 3D: in the game the screen repainted the last
+        // scene over them, only the sound came (the museum's painting, AN28),
+        // unless it is a menu's picture, as the scripts' PICTURE (BUGS.md G20)
+        const bool menuWasActive = g_menuActive;
+        g_menuActive = true;
+        // A video has no texts: the last ones written (the inventory's name of
+        // the object used, as the sheepskin before AN6) stayed over all of it
+        // (BUGS.md G56)
+        uiLayer.fill(0);
+        // The pictures keep the pace of the video's own sound either way
+        std::vector<u8> sound = customSound(number);
+        if (sound.empty())
+            sound = languageVoice(number);
+        if (sound.empty())
+            sound = ownSound;
+        if (!sound.empty())
+            osystem_playSample((char*)sound.data(), (int)sound.size());   // the mixer keeps a copy
+
+        std::vector<u8> frame(kWidth * kHeight, 0);
+        palette_t palette = {};
+        bool newPalette = false;   // read, waiting for the frame that uses it
+        unsigned int due = 0;
+        const unsigned int start = timer;
+        int shown = 0;
+        bool skipped = false;
+        bool waitRelease = key || JoyD || Click;
+        while (!skipped && next(frame, palette, newPalette, due))
+        {
+            // Shown when its time comes; meanwhile the one before stays on screen
+            bool first = true;
+            while (!skipped && (first || timer - start < due))
+            {
+                if (timer - start >= due)
+                {
+                    memcpy(logicalScreen, frame.data(), frame.size());
+                    // The modder's picture of it (Backgrounds/sequences/AN<n>/
+                    // 005.png...), as the other games' sequences (BUGS.md G52)
+                    // and at its own size, shown over it (BUGS.md G78). Without
+                    // the modder's pictures, after the first frame both change
+                    // in one step: told as a new picture each frame, the big
+                    // one was taken away a moment and the video flickered
+                    const bool big = full && !full->rgba.empty();
+                    if (big && shown > 0 && !g_settings.graphics.customBackgrounds)
+                        coreFullPictureShown(pictures.c_str(), shown, full->rgba.data(), full->width, full->height,
+                            frame.data());
+                    else
+                    {
+                        coreSequenceFrameShown(pictures.c_str(), shown, frame.data());
+                        if (big)
+                            coreFullPictureShown(pictures.c_str(), shown, full->rgba.data(), full->width, full->height);
+                    }
+                    // Set when its frame shows: set at once, the frame before
+                    // showed a moment in the next scene's colours (BUGS.md G21)
+                    if (newPalette)
+                    {
+                        setPalette(palette);
+                        newPalette = false;
+                    }
+                }
+                first = timer - start < due;
+                osystem_startFrame();
+                osystem_CopyBlockPhys((unsigned char*)logicalScreen, 0, 0, kWidth, kHeight);
+                osystem_stopFrame();
+                osystem_flip(NULL);
+                process_events();
+                if (waitRelease)
+                    waitRelease = key || JoyD || Click;
+                else if (key == kEscape || key == kEnter || Click)
+                    skipped = true;
+            }
+            shown++;
+        }
+
+        // Only its own sound: the game's looping ones wait paused (BUGS.md G22)
+        if (skipped)
+            osystem_stopLastSample();
+        while (key || JoyD || Click)
+            process_events();
+        currentGamePalette = gamePalette;
+        setPalette(currentGamePalette);
+        g_menuActive = menuWasActive;
+        RestoreTimerAnim();
+        printf(MAIN_OK "Time Gate video %s %s\n", name.c_str(), skipped ? "skipped" : "ended");
+        return skipped;
+    }
 }
 
 bool decodeTimeGateVideo(int number, const std::function<void(int frame, const unsigned char* pixels, const palette_t& colours)>& onFrame,
     std::vector<unsigned char>& wav)
 {
     Video video;
-    if (!readVideo(number, video, true))
-        return false;
     std::vector<u8> frame(kWidth * kHeight, 0);
     palette_t palette = {};
     int shown = 0;
+    if (!readVideo(number, video, true))
+    {
+        // The Windows edition's video, made 320x200 as the others
+        SmackerVideo smacker;
+        std::string name;
+        if (!readSmacker(number, smacker, name, true))
+            return false;
+        std::vector<u8> pcm;
+        while (smacker.nextFrame(pcm))
+        {
+            shrinkSmacker(smacker, frame, palette);
+            onFrame(shown++, frame.data(), palette);
+        }
+        wav = wavFile(pcm, smacker.soundRate() > 0 ? smacker.soundRate() : 11025);
+        return true;
+    }
     const std::vector<u8>& data = video.data;
     for (size_t p = video.headerSize; p + 6 <= data.size();)
     {
@@ -330,112 +510,85 @@ bool decodeTimeGateVideo(int number, const std::function<void(int frame, const u
 
 bool playTimeGateVideo(int number)
 {
-    ScreenOverPlay screenOverPlay;   // a 4:3 screen in the zoomed aspect ratios (widescreen.cpp)
     Video video;
-    if (!readVideo(number, video, false))
-        return false;
-    const std::string& name = video.name;
-    const std::vector<u8>& data = video.data;
-    const size_t headerSize = video.headerSize;
-    const int frequency = video.frequency;
-    const std::vector<u8>& pcm = video.pcm;
-    const std::vector<size_t>& frameSound = video.frameSound;
-    const std::string pictures = "AN" + std::to_string(number);   // its folder of pictures, sequences/AN<n>
-    printf(MAIN_OK "Time Gate video %s: %d frames, %.1f s\n", name.c_str(), (int)frameSound.size(), pcm.size() / (double)frequency);
-
-    SaveTimerAnim();
-    const palette_t gamePalette = currentGamePalette;
-    // Its frames have no 3D: in the game the screen repainted the last
-    // scene over them, only the sound came (the museum's painting, AN28),
-    // unless it is a menu's picture, as the scripts' PICTURE (BUGS.md G20)
-    const bool menuWasActive = g_menuActive;
-    g_menuActive = true;
-    // A video has no texts: the last ones written (the inventory's name of
-    // the object used, as the sheepskin before AN6) stayed over all of it
-    // (BUGS.md G56)
-    uiLayer.fill(0);
-    // The modder's sound, else the language's voice of it, else its own; the
-    // pictures keep the pace of its own sound either way
-    std::vector<u8> sound = customSound(number);
-    if (sound.empty())
-        sound = languageVoice(number);
-    if (sound.empty())
-        sound = wavFile(pcm, frequency);
-    osystem_playSample((char*)sound.data(), (int)sound.size());   // the mixer keeps a copy
-
-    std::vector<u8> frame(kWidth * kHeight, 0);
-    palette_t palette = {};
-    bool newPalette = false;   // read, waiting for the frame that uses it
-    const unsigned int start = timer;
-    int shown = 0;
-    bool skipped = false;
-    bool waitRelease = key || JoyD || Click;
-    for (size_t p = headerSize; p + 6 <= data.size() && !skipped;)
+    if (readVideo(number, video, true))
     {
-        const int type = data[p];
-        const u32 size = read32(&data[p + 2]);
-        if (p + 6 + size > data.size() || type == 4)
-            break;
-        const u8* chunk = &data[p + 6];
-        if (type == 0x65 || type == 0x70)
-        {
-            if (size >= 768)
+        printf(MAIN_OK "Time Gate video %s: %d frames, %.1f s\n", video.name.c_str(), (int)video.frameSound.size(),
+            video.pcm.size() / (double)video.frequency);
+        // Its chunks, frame by frame; a frame is due when the sound has
+        // played up to its start (the first chunk of sound is that of frame 0)
+        size_t p = video.headerSize;
+        int frameNumber = 0;
+        const std::vector<u8>& data = video.data;
+        showVideo(number, video.name, wavFile(video.pcm, video.frequency),
+            [&](std::vector<u8>& frame, palette_t& palette, bool& newPalette, unsigned int& due)
             {
-                // Set when its frame shows: set at once, the frame before
-                // showed a moment in the next scene's colours (BUGS.md G21)
-                copyPalette((u8*)chunk, palette);
-                newPalette = true;
-            }
-        }
-        else if (type == 0x64 || type == 0x6F)
-            decodePicture(chunk, size, frame);
-        else if (type == 5)
-        {
-            // Shown when the sound has played up to the start of this frame
-            // (the first chunk of sound is that of frame 0); meanwhile the
-            // one before stays on screen
-            const size_t soundBefore = shown > 0 ? frameSound[shown - 1] : 0;
-            const unsigned int due = (unsigned int)(soundBefore * 60 / (size_t)frequency);
-            bool first = true;
-            while (!skipped && (first || timer - start < due))
-            {
-                if (timer - start >= due)
+                while (p + 6 <= data.size())
                 {
-                    memcpy(logicalScreen, frame.data(), frame.size());
-                    // The modder's picture of it (Backgrounds/sequences/AN<n>/
-                    // 005.png...), as the other games' sequences (BUGS.md G52)
-                    coreSequenceFrameShown(pictures.c_str(), shown, frame.data());
-                    if (newPalette)
+                    const int type = data[p];
+                    const u32 size = read32(&data[p + 2]);
+                    if (p + 6 + size > data.size() || type == 4)
+                        return false;
+                    const u8* chunk = &data[p + 6];
+                    p += 6 + size;
+                    if ((type == 0x65 || type == 0x70) && size >= 768)
                     {
-                        setPalette(palette);
-                        newPalette = false;
+                        copyPalette((u8*)chunk, palette);
+                        newPalette = true;
+                    }
+                    else if (type == 0x64 || type == 0x6F)
+                        decodePicture(chunk, size, frame);
+                    else if (type == 5)
+                    {
+                        const size_t soundBefore = frameNumber > 0 ? video.frameSound[frameNumber - 1] : 0;
+                        due = (unsigned int)(soundBefore * 60 / (size_t)video.frequency);
+                        frameNumber++;
+                        return true;
                     }
                 }
-                first = timer - start < due;
-                osystem_startFrame();
-                osystem_CopyBlockPhys((unsigned char*)logicalScreen, 0, 0, kWidth, kHeight);
-                osystem_stopFrame();
-                osystem_flip(NULL);
-                process_events();
-                if (waitRelease)
-                    waitRelease = key || JoyD || Click;
-                else if (key == kEscape || key == kEnter || Click)
-                    skipped = true;
-            }
-            shown++;
-        }
-        p += 6 + size;
+                return false;
+            });
+        return true;
     }
 
-    // Only its own sound: the game's looping ones wait paused (BUGS.md G22)
-    if (skipped)
-        osystem_stopLastSample();
-    while (key || JoyD || Click)
-        process_events();
-    currentGamePalette = gamePalette;
-    setPalette(currentGamePalette);
-    g_menuActive = menuWasActive;
-    RestoreTimerAnim();
-    printf(MAIN_OK "Time Gate video %s %s\n", name.c_str(), skipped ? "skipped" : "ended");
+    // The Windows edition (BUGS.md G72): frames at the video's own pace
+    SmackerVideo smacker;
+    std::string name;
+    if (!readSmacker(number, smacker, name, false))
+        return false;
+    const std::vector<u8> pcm = smackerSound(smacker);
+    printf(MAIN_OK "Time Gate video %s: %d frames, %.1f s\n", name.c_str(), smacker.frameCount(),
+        smacker.frameCount() / smacker.frameRate());
+    int frameNumber = 0;
+    std::vector<u8> unused;
+    palette_t shownColours = {};
+    FullFrame full;
+    full.width = smacker.width();
+    full.height = smacker.height();
+    full.rgba.resize((size_t)full.width * full.height * 4);
+    showVideo(number, name, pcm.empty() ? pcm : wavFile(pcm, smacker.soundRate()),
+        [&](std::vector<u8>& frame, palette_t& palette, bool& newPalette, unsigned int& due)
+        {
+            unused.clear();
+            if (!smacker.nextFrame(unused))
+                return false;
+            shrinkSmacker(smacker, frame, palette);
+            // The whole frame too, in its colours
+            const u8* pixels = smacker.pixels();
+            const u8* colours = smacker.palette();
+            for (size_t i = 0; i < (size_t)full.width * full.height; i++)
+            {
+                memcpy(&full.rgba[i * 4], colours + pixels[i] * 3, 3);
+                full.rgba[i * 4 + 3] = 255;
+            }
+            if (frameNumber == 0 || palette != shownColours)
+            {
+                shownColours = palette;
+                newPalette = true;
+            }
+            due = (unsigned int)(frameNumber * 60.0 / smacker.frameRate());
+            frameNumber++;
+            return true;
+        }, &full);
     return true;
 }

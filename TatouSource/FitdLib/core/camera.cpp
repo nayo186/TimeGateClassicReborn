@@ -8,6 +8,7 @@
 ///////////////////////////////////////////////////////////////////////////////
 
 #include "common.h"
+#include "timeGateWindows.h"
 #include "consoleLog.h"
 
 // Menu sound helper (from systemMenu.cpp)
@@ -101,7 +102,7 @@ static bool aitd3WallBlownUp()
 // the museum's room without the alarms' beams (CVars 75 to 77, set when the
 // remote catapult switches them off) and rooms of four more floors. The
 // beams stayed in the background after the alarms were off (BUGS.md G40)
-static bool timeGateSecondPicture(int cameraIdx)
+bool timeGateSecondPicture(int cameraIdx)
 {
     if (g_gameId != TIMEGATE)
         return false;
@@ -193,7 +194,10 @@ void loadCamera(int cameraIdx)
         cameraIdx = useSpecial;
     }
 
-    if (!LoadPak(name, cameraIdx, aux))
+    // Time Gate's Windows edition keeps the picture elsewhere in the file
+    // (timeGateWindows.h); the camera keeps its number for the rest
+    const int pictureEntry = (useSpecial == -1) ? timeGateCameraPictureEntry(name, cameraIdx) : cameraIdx;
+    if (!LoadPak(name, pictureEntry, aux))
     {
         fatalError(0, name);
     }
@@ -305,9 +309,22 @@ static const unsigned char* readMaskEntry(sMaskStruct* pDestMask, const unsigned
 static void loadTimeGateMasks(int cameraIdx)
 {
     char name[16];
+    const bool second = timeGateSecondPicture(cameraIdx);
     // With the camera's second picture, its masks (BUGS.md G40)
-    sprintf_s(name, sizeof(name), timeGateSecondPicture(cameraIdx) ? "NK%02d%02d00" : "MK%02d%02d00", g_currentFloor, cameraIdx);
-    const int entries = dataFileExists((std::string(name) + ".PAK").c_str()) ? (int)PAK_getNumFiles(name) : 0;
+    sprintf_s(name, sizeof(name), second ? "NK%02d%02d00" : "MK%02d%02d00", g_currentFloor, cameraIdx);
+    int entries = dataFileExists((std::string(name) + ".PAK").c_str()) ? (int)PAK_getNumFiles(name) : 0;
+    int first = 0;
+    // The Windows edition: after the camera's picture in its CAMERAnn or
+    // CYMERAnn (timeGateWindows.h, BUGS.md G73)
+    char pictures[16];
+    sprintf_s(pictures, sizeof(pictures), second ? "CYMERA%02d" : "CAMERA%02d", g_currentFloor);
+    TimeGateCameraEntries pieces;
+    if (timeGateCameraEntries(pictures, cameraIdx, pieces))
+    {
+        strcpy(name, pictures);
+        first = pieces.firstMask;
+        entries = pieces.masks;
+    }
     g_maskBuffers.clear();
     g_maskBuffers.resize(cameraDataTable[NumCamera]->numViewedRooms);
     int missing = 0;
@@ -321,8 +338,8 @@ static void loadTimeGateMasks(int cameraIdx)
             if (entry >= entries || j >= 10)
                 missing++;
             sMaskStruct* pDestMask = &g_maskBuffers[i].emplace_back();
-            unsigned char* data = (entry < entries && j < 10) ? (unsigned char*)loadPak(name, entry) : nullptr;
-            const int size = data ? getPakSize(name, entry) : 0;
+            unsigned char* data = (entry < entries && j < 10) ? (unsigned char*)loadPak(name, first + entry) : nullptr;
+            const int size = data ? getPakSize(name, first + entry) : 0;
             readMaskEntry(pDestMask, data, data + size);
             free(data);
             osystem_createMask(pDestMask->mask, i, j, (int)pRoomView->viewedRoomIdx, pDestMask->x1, pDestMask->y1, pDestMask->x2, pDestMask->y2);

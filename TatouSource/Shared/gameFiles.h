@@ -33,7 +33,9 @@
 #include <vector>
 
 // The game whose files are checked: its needed files
-enum class GameFilesOf { Aitd1, Jack, Aitd2, Aitd3, TimeGate };
+// TimeGateWindows: Time Gate's Windows "SVGA" edition (Shared/languageFolder.h,
+// timeGateWindowsEdition), whose files are others (BUGS.md G77)
+enum class GameFilesOf { Aitd1, Jack, Aitd2, Aitd3, TimeGate, TimeGateWindows };
 
 // Where they are: a folder of loose files, or a folder of a CD image
 struct GameFilesSource
@@ -121,9 +123,9 @@ namespace gameFilesDetail
         const std::vector<KnownEdition>& editions = knownEditions();
         // knownEditions(): AITD1, Jack, AITD2, AITD2 (GOG's languages), AITD3, AITD3 (Spanish),
         // Time Gate (English), Time Gate (Spanish), Time Gate (German),
-        // Time Gate (Italian), Time Gate (French CD)
+        // Time Gate (Italian), Time Gate (French CD), Time Gate (Windows)
         return editions[game == GameFilesOf::Aitd1 ? 0 : game == GameFilesOf::Jack ? 1 : game == GameFilesOf::Aitd2 ? 2
-            : game == GameFilesOf::TimeGate ? 6 : 4];
+            : game == GameFilesOf::TimeGate ? 6 : game == GameFilesOf::TimeGateWindows ? 11 : 4];
     }
 
     // Size and date of a file: what tells that it changed
@@ -290,9 +292,23 @@ inline void findMissingGameFiles(const GameFilesSource& source, const std::vecto
         if (name.size() > 4 && name.compare(name.size() - 4, 4, ".EXE") == 0)
             continue;
         // Time Gate's texts are FRANCAIS.PAK in every language: needed
-        const bool language = gameFilesDetail::isLanguage(name) && source.game != GameFilesOf::TimeGate;
-        if (!language && std::find(names.begin(), names.end(), name) == names.end())
-            result.missing.push_back(source.prefix + name);
+        const bool timeGate = source.game == GameFilesOf::TimeGate || source.game == GameFilesOf::TimeGateWindows;
+        const bool language = gameFilesDetail::isLanguage(name) && !timeGate;
+        if (language || std::find(names.begin(), names.end(), name) != names.end())
+            continue;
+        if (source.game == GameFilesOf::TimeGateWindows)
+        {
+            // Its 640 pictures and its Windows music are not needed (the
+            // game draws in 320 and plays DOSMUS.PAK); ITD_RESS.PAK and
+            // LISTHYB.PAK may be in KNIGHTS\320, as on the CD
+            if (name.compare(0, 6, "CAMERX") == 0 || name.compare(0, 6, "CYMERX") == 0 || name == "WINMUS.PAK")
+                continue;
+            std::error_code ec;
+            if ((name == "ITD_RESS.PAK" || name == "LISTHYB.PAK") && !source.image
+                && std::filesystem::exists(source.folder / "320" / name, ec))
+                continue;
+        }
+        result.missing.push_back(source.prefix + name);
     }
 }
 

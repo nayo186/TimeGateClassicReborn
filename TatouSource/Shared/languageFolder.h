@@ -28,6 +28,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -190,6 +191,7 @@ inline std::string installedLanguageTimeGate(const std::filesystem::path& gameDa
     namespace fs = std::filesystem;
     static const struct { uintmax_t size; const char* language; } editions[] = {
         { 7278, "ENGLISH" }, { 7644, "ESPAGNOL" }, { 8328, "DEUTSCH" }, { 7548, "ITALIANO" }, { 7890, "FRANCAIS" },
+        { 8499, "ESPAGNOL" },   // the Spanish Windows edition (timeGateWindowsEdition)
     };
     std::error_code ec;
     for (const fs::directory_entry& entry : fs::directory_iterator(gameData, ec))
@@ -206,6 +208,41 @@ inline std::string installedLanguageTimeGate(const std::filesystem::path& gameDa
         break;
     }
     return std::string();
+}
+
+// Time Gate's Windows edition (the "SVGA" CD, Knight's Chase, 1996; BUGS.md
+// G72, G73): its CAMERA00.PAK starts with a table of its cameras
+// (LSTCAM00.INF, 180 bytes), GOG's with a picture (64768 bytes). Its scripts
+// are numbered otherwise than those of GOG's DOS edition, so the language
+// packs, made from that one, cannot go over it (they mixed GOG's scripts with
+// its objects and a new game went to a floor that does not exist): it plays
+// in its own language, and keeps its own saves (BUGS.md G75)
+inline bool timeGateWindowsEdition(const std::filesystem::path& gameData)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    for (const fs::directory_entry& entry : fs::directory_iterator(gameData, ec))
+    {
+        std::string name = entry.path().filename().string();
+        for (char& c : name)
+            c = (char)toupper((unsigned char)c);
+        if (name != "CAMERA00.PAK")
+            continue;
+        // A PAK: the place of each entry from byte 4; an entry: the size of
+        // a block to skip, then its packed and its unpacked size
+        std::ifstream file(entry.path(), std::ios::binary);
+        auto read32 = [&](std::streamoff at) {
+            unsigned char b[4] = {};
+            file.seekg(at);
+            file.read((char*)b, 4);
+            return file ? (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24) : 0u;
+        };
+        const uint32_t first = read32(4);
+        const uint32_t skip = first ? read32(first) : 0;
+        const uint32_t unpacked = first ? read32(first + (skip ? skip : 4) + 4) : 0;
+        return unpacked > 0 && unpacked < 64000;
+    }
+    return false;
 }
 
 // Time Gate: a language's CD image in its folder (the French CD as it came,

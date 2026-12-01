@@ -32,4 +32,7 @@ struct sHybrid_Sprite {
 };
 
 // Draws a sprite at (X, Y) on a 320x200 layer of colour and covered (1)
-void AffSpr(int spriteNumber, int X, int Y, u8* layer, std::vector<sHybrid_Sprite>& sprites);
+// Draws a sprite on a layer of two bytes per point (colour, then whether it
+// is covered), width x height points (Time Gate's Windows edition draws its
+// coins' menu on one of 640x400, BUGS.md G79)
+void AffSpr(int spriteNumber, int X, int Y, u8* layer, std::vector<sHybrid_Sprite>& sprites, int width = 320, int height = 200);

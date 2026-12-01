@@ -1410,6 +1410,14 @@ static std::vector<u8> hmpToMidi(const u8* hmp, int size)
 	return midi;
 }
 
+// Time Gate's songs: MUSIC.PAK in GOG's edition, DOSMUS.PAK in the Windows
+// one (the same songs by the same numbers, with names; its ASCENS.HMP is
+// longer; BUGS.md G74)
+static const char* timeGateMusicPak()
+{
+	return dataFileExists("MUSIC.PAK") ? "MUSIC" : "DOSMUS";
+}
+
 // Time Gate: song N of MUSIC.PAK (the scripts' MUSIC and MUSIC_AND_LOOP,
 // TIMEGATE.EXE 2C662 and 2CA91, which call 307E0), once or again and again
 static void playTimeGateMusic(int musicNumber, bool loop)
@@ -1417,22 +1425,23 @@ static void playTimeGateMusic(int musicNumber, bool loop)
 	osystem_stopMidiMusic();
 	if (musicNumber < 0)
 		return;
-	const int size = getPakSize("MUSIC", musicNumber);
-	char* data = size > 0 ? loadPak("MUSIC", musicNumber) : nullptr;
+	const char* pak = timeGateMusicPak();
+	const int size = getPakSize(pak, musicNumber);
+	char* data = size > 0 ? loadPak(pak, musicNumber) : nullptr;
 	if (!data)
 	{
-		printf(MUSIC_WARN "MUSIC.PAK has no song %d" CON_RESET "\n", musicNumber);
+		printf(MUSIC_WARN "%s.PAK has no song %d" CON_RESET "\n", pak, musicNumber);
 		return;
 	}
 	const std::vector<u8> midi = hmpToMidi((const u8*)data, size);
 	free(data);
 	if (midi.empty())
 	{
-		printf(MUSIC_WARN "MUSIC.PAK %d is not a song" CON_RESET "\n", musicNumber);
+		printf(MUSIC_WARN "%s.PAK %d is not a song" CON_RESET "\n", pak, musicNumber);
 		return;
 	}
 	if (osystem_playMidiMusic(midi.data(), (int)midi.size(), loop))
-		printf(MUSIC_TAG "Music %d: MUSIC.PAK song%s\n", musicNumber, loop ? ", repeated" : "");
+		printf(MUSIC_TAG "Music %d: %s.PAK song%s\n", musicNumber, pak, loop ? ", repeated" : "");
 }
 
 void playTimeGateMusicLoop(int musicNumber)

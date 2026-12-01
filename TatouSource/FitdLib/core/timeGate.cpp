@@ -17,6 +17,7 @@
 
 #include "common.h"
 #include "coreHooks.h"
+#include "timeGateWindows.h"
 #include "consoleLog.h"
 #include "input.h"
 #include "menuMouse.h"
@@ -39,23 +40,26 @@ namespace
 {
     // The coins, in the original's order (TIMEGATE.EXE 19E40): from the top
     // left down the left side, then up the right side. Each is a box of
-    // 51 x 46 from its corner. The seal already has them all, dark; the
-    // chosen one is drawn over it lit, a hybrid of ITD_RESS (19B00)
+    // 51 x 46 from its corner. GOG's seal already has them all, dark; the
+    // chosen one is drawn over it lit, a hybrid of ITD_RESS (19B00). The
+    // Windows edition's seal has none: each is drawn dark, a hybrid next to
+    // its lit one (BUGS.md G79)
     struct Coin
     {
         int x, y;
-        int litPicture;  // ITD_RESS entry
+        int litPicture;   // ITD_RESS entry
+        int darkPicture;  // ITD_RESS entry
         const char* name;
     };
     const Coin kCoins[8] = {
-        { 39, 1, 102, "new game" },
-        { 28, 52, 111, "save" },
-        { 43, 109, 93, "load" },
-        { 96, 143, 113, "sound setup" },
-        { 175, 143, 115, "volume" },
-        { 227, 109, 109, "intro" },
-        { 239, 52, 95, "difficulty" },
-        { 230, 1, 107, "quit" },
+        { 39, 1, 102, 103, "new game" },
+        { 28, 52, 111, 110, "save" },
+        { 43, 109, 93, 92, "load" },
+        { 96, 143, 113, 112, "sound setup" },
+        { 175, 143, 115, 114, "volume" },
+        { 227, 109, 109, 108, "intro" },
+        { 239, 52, 95, 94, "difficulty" },
+        { 230, 1, 107, 106, "quit" },
     };
     // A pressed coin sinks this much, and stays pressed at least this long
     // (ticks of 1/60 s) so that a quick tap is seen too. The original has no
@@ -109,11 +113,11 @@ namespace
     bool s_newGameAsked = false;
     bool s_quitAsked = false;
 
-    std::vector<u8> loadResource(int entry)
+    std::vector<u8> loadResource(int entry, const char* pak = "ITD_RESS")
     {
         std::vector<u8> data;
-        const int size = getPakSize("ITD_RESS", entry);
-        if (char* raw = size > 0 ? loadPak("ITD_RESS", entry) : nullptr)
+        const int size = getPakSize(pak, entry);
+        if (char* raw = size > 0 ? loadPak(pak, entry) : nullptr)
         {
             data.assign((u8*)raw, (u8*)raw + size);
             free(raw);
@@ -121,9 +125,9 @@ namespace
         return data;
     }
 
-    std::unique_ptr<sHybrid> loadHybrid(int entry)
+    std::unique_ptr<sHybrid> loadHybrid(int entry, const char* pak = "ITD_RESS")
     {
-        std::vector<u8> data = loadResource(entry);
+        std::vector<u8> data = loadResource(entry, pak);
         if (data.size() <= 24)
             return nullptr;
         return std::unique_ptr<sHybrid>(new sHybrid(data.data(), (int)data.size()));
@@ -136,14 +140,43 @@ namespace
         bool contains(float x, float y) const { return x >= x1 && x <= x2 && y >= y1 && y <= y2; }
     };
 
-    // The first entity of a hybrid, its sprites drawn into the 320 x 200
-    // picture. AffSpr draws on a layer of two bytes per point (colour, then
-    // whether it is covered): drawn there first, then copied. Its box
-    Box drawHybrid(sHybrid* hybrid, int x, int y, u8* picture)
+    // The first entity of a hybrid, its sprites drawn into the picture
+    // (320 x 200, or the Windows edition's 640 x 400 coins' menu). AffSpr
+    // draws on a layer of two bytes per point (colour, then whether it is
+    // covered): drawn there first, then copied. Its box
+    Box drawHybrid(sHybrid* hybrid, int x, int y, u8* picture, int width = 320, int height = 200)
     {
         Box box;
         if (!hybrid || hybrid->entities.empty())
             return box;
+        static std::vector<u8> layer;
+        layer.assign((size_t)width * height * 2, 0);
+        for (auto& part : hybrid->entities[0].parts)
+        {
+            if (part.id != 1 || part.XY.empty())
+                continue;
+            const int sprite = part.cout + (((int)part.cin) << 8);
+            AffSpr(sprite, part.XY[0][0] + x, part.XY[0][1] + y + 1, layer.data(), hybrid->sprites, width, height);
+        }
+        for (int i = 0; i < width * height; i++)
+            if (layer[i * 2 + 1])
+            {
+                picture[i] = layer[i * 2];
+                const int px = i % width, py = i / width;
+                box.x1 = (std::min)(box.x1, px); box.x2 = (std::max)(box.x2, px);
+                box.y1 = (std::min)(box.y1, py); box.y2 = (std::max)(box.y2, py);
+            }
+        return box;
+    }
+
+    // A 320 x 200 hybrid drawn at twice its size into a 640 x 400 picture:
+    // the Windows edition's coin of the sound setup has no 640 drawing (its
+    // 640 ITD_RESS keeps the 320 one; its own menu has no such coin, BUGS.md
+    // G79). The two seals have the same colours
+    void drawHybridDoubled(sHybrid* hybrid, int x, int y, u8* picture640)
+    {
+        if (!hybrid || hybrid->entities.empty())
+            return;
         static std::array<u8, 320 * 200 * 2> layer;
         layer.fill(0);
         for (auto& part : hybrid->entities[0].parts)
@@ -156,12 +189,11 @@ namespace
         for (int i = 0; i < 320 * 200; i++)
             if (layer[i * 2 + 1])
             {
-                picture[i] = layer[i * 2];
-                const int px = i % 320, py = i / 320;
-                box.x1 = (std::min)(box.x1, px); box.x2 = (std::max)(box.x2, px);
-                box.y1 = (std::min)(box.y1, py); box.y2 = (std::max)(box.y2, py);
+                const int px = (i % 320) * 2, py = (i / 320) * 2;
+                for (int dy = 0; dy < 2; dy++)
+                    for (int dx = 0; dx < 2; dx++)
+                        picture640[(py + dy) * 640 + px + dx] = layer[i * 2];
             }
-        return box;
     }
 
     int coinAt(float x, float y)
@@ -197,6 +229,37 @@ namespace
         for (int i = 0; i < 8; i++)
             litCoins[i] = loadHybrid(kCoins[i].litPicture);
 
+        // The Windows edition (BUGS.md G79): its seal has no coins, each is
+        // drawn dark; and with its 640 pictures (the CD's 640/ITD_RESS) the
+        // whole menu is also made at 640 x 400 (its own seal, a knight, and
+        // its coins at twice the size) and shown over the 320 x 200 one,
+        // unless the player's pictures are on ("Custom backgrounds")
+        const bool windows = timeGateWindowsData();
+        std::array<std::unique_ptr<sHybrid>, 8> darkCoins, litCoins640, darkCoins640;
+        std::array<bool, 8> doubled = {};   // no 640 drawing: the 320 one at twice its size
+        std::vector<u8> seal640;
+        if (windows)
+        {
+            for (int i = 0; i < 8; i++)
+                darkCoins[i] = loadHybrid(kCoins[i].darkPicture);
+            const char* const pak640 = "640/ITD_RESS";
+            if (!g_settings.graphics.customBackgrounds && dataFileExists("640/ITD_RESS.PAK"))
+                seal640 = loadResource(kMenuPicture, pak640);
+            if (seal640.size() == 640 * 400 + 768)
+                for (int i = 0; i < 8; i++)
+                {
+                    litCoins640[i] = loadHybrid(kCoins[i].litPicture, pak640);
+                    darkCoins640[i] = loadHybrid(kCoins[i].darkPicture, pak640);
+                    doubled[i] = getPakSize(pak640, kCoins[i].litPicture) == getPakSize("ITD_RESS", kCoins[i].litPicture);
+                }
+            else
+                seal640.clear();
+            printf(MAIN_TAG "Time Gate menu: Windows edition, %s\n", seal640.empty() ? "320 x 200" : "made at 640 x 400 too");
+        }
+        std::vector<u8> menu640(seal640.empty() ? 0 : 640 * 400);
+        std::vector<u8> rgba640(menu640.size() * 4);
+        int shownLook = -1;   // the look of the 640 menu last told (coin and pressed)
+
         // Three looks: dark (as in the seal), lit (the selected one, where the
         // mouse or the controller is) and pressed (lit and sunk, while the
         // click, Enter or the button is held: it is chosen on release)
@@ -212,7 +275,44 @@ namespace
         {
             memcpy(logicalScreen, sealData.data(), 64000);
             const int offset = (pressed == selected) ? kPressOffset : 0;
+            if (windows)
+                for (int i = 0; i < 8; i++)
+                    if (i != selected)
+                        drawHybrid(darkCoins[i].get(), kCoins[i].x, kCoins[i].y, (u8*)logicalScreen);
             drawHybrid(litCoins[selected].get(), kCoins[selected].x + offset, kCoins[selected].y + offset, (u8*)logicalScreen);
+            // Made again only when the menu changes (another coin, or one
+            // sunk): telling it every frame, the frame drawn between the
+            // telling and the screen's upload showed the 320 x 200 one
+            const int look = selected * 2 + (offset ? 1 : 0);
+            if (!menu640.empty() && look != shownLook)
+            {
+                shownLook = look;
+                memcpy(menu640.data(), seal640.data(), menu640.size());
+                for (int i = 0; i < 8; i++)
+                {
+                    if (i == selected)
+                        continue;
+                    if (doubled[i])
+                        drawHybridDoubled(darkCoins[i].get(), kCoins[i].x, kCoins[i].y, menu640.data());
+                    else
+                        drawHybrid(darkCoins640[i].get(), kCoins[i].x * 2, kCoins[i].y * 2, menu640.data(), 640, 400);
+                }
+                if (doubled[selected])
+                    drawHybridDoubled(litCoins[selected].get(), kCoins[selected].x + offset, kCoins[selected].y + offset, menu640.data());
+                else
+                    drawHybrid(litCoins640[selected].get(), (kCoins[selected].x + offset) * 2, (kCoins[selected].y + offset) * 2,
+                        menu640.data(), 640, 400);
+                const u8* colours = seal640.data() + menu640.size();
+                for (size_t i = 0; i < menu640.size(); i++)
+                {
+                    memcpy(&rgba640[i * 4], colours + menu640[i] * 3, 3);
+                    rgba640[i * 4 + 3] = 255;
+                }
+                // The 320 x 200 menu as it is now is its original: nothing of
+                // it shows through the 640 one. Both in one step: a new
+                // picture each time made the screen flash at each coin
+                coreFullPictureShown("COINS", look, rgba640.data(), 640, 400, (u8*)logicalScreen);
+            }
 
             osystem_startFrame();
             osystem_CopyBlockPhys((unsigned char*)logicalScreen, 0, 0, 320, 200);

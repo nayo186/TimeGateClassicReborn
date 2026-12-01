@@ -10,11 +10,46 @@
 #include "common.h"
 #include "anim2d.h"
 #include "hybrid.h"
+#include "languagePack.h"
+#include "settings.h"
+#include "timeGateWindows.h"
 
 std::array<sAnim2d, 20> TabAnim2d;
 int NbAnim2D = 0;
 
 sHybrid* PtrAnim2D = nullptr;
+std::array<sAnim2d640, 20> TabAnim2d640;
+sHybrid* PtrAnim2D640 = nullptr;
+
+// The camera's animations drawn for 640 x 400, when its picture is shown at
+// that size (the same rule as the 640 pictures: Windows edition, its CAMERX
+// files and "Custom backgrounds" off; customBackgrounds.cpp)
+static void loadAnims640(int cameraIdx)
+{
+    delete PtrAnim2D640;
+    PtrAnim2D640 = nullptr;
+    if (g_gameId != TIMEGATE || g_settings.graphics.customBackgrounds || !timeGateWindowsData())
+        return;
+    char name[16];
+    sprintf_s(name, sizeof(name), timeGateSecondPicture(cameraIdx) ? "CYMERX%02d" : "CAMERX%02d", g_currentFloor);
+    char file[24];
+    sprintf_s(file, sizeof(file), "%s.PAK", name);
+    TimeGateCameraEntries pieces;
+    if (!dataFileExists(file) || !timeGateCameraEntries(name, cameraIdx, pieces) || pieces.animation < 0)
+        return;
+    const int size = getPakSize(name, pieces.animation);
+    unsigned char* raw = (unsigned char*)loadPak(name, pieces.animation);
+    if (!raw || size < 24 || (int)READ_LE_U32(raw + 20) != size)
+    {
+        free(raw);
+        return;
+    }
+    PtrAnim2D640 = new sHybrid(raw, size);
+    free(raw);
+    printf("[ANIM] Camera %d of floor %d: its 2D animations at 640 x 400 (%s, %d)\n", cameraIdx, g_currentFloor,
+        name, (int)PtrAnim2D640->animations.size());
+}
+
 void load2dAnims(int cameraIdx) {
     char name[16];
 
@@ -29,6 +64,8 @@ void load2dAnims(int cameraIdx) {
     unsigned char* rawAnim2D = (unsigned char*)loadPak(name, cameraIdx);
     PtrAnim2D = new sHybrid(rawAnim2D, getPakSize(name, cameraIdx));
     free(rawAnim2D);
+
+    loadAnims640(cameraIdx);
 }
 
 // An object of the current room inside one of the animation's zones (its
@@ -66,6 +103,12 @@ void handleAnim2d() {
                 anim.pAnim++;
             }
             anim.time = timer;
+        }
+        // Its 640 x 400 drawing, at its own pace
+        auto& anim640 = TabAnim2d640[i];
+        if (anim640.pAnimation && timer - anim640.time >= anim640.pAnimation->anims[anim640.frame].flag) {
+            anim640.frame = (anim640.frame + 1) % (int)anim640.pAnimation->anims.size();
+            anim640.time = timer;
         }
 
         // Drawn right after the nearest object behind it: the ones in front
@@ -131,5 +174,12 @@ void startAnim2d(int index) {
     TabAnim2d[NbAnim2D].pAnim = anim.anims.begin();
     TabAnim2d[NbAnim2D].frame = 0;
     TabAnim2d[NbAnim2D].time = timer;
+    sAnim2d640& anim640 = TabAnim2d640[NbAnim2D];
+    anim640 = sAnim2d640();
+    if (PtrAnim2D640 && index < (int)PtrAnim2D640->animations.size() && !PtrAnim2D640->animations[index].anims.empty())
+    {
+        anim640.pAnimation = &PtrAnim2D640->animations[index];
+        anim640.time = timer;
+    }
     NbAnim2D++;
 }

@@ -79,6 +79,14 @@ void applyLaunchOptions()
 #endif
     if (timeGate)
     {
+        // The Windows edition plays in its own language: the language packs
+        // are made from GOG's edition, whose scripts are numbered otherwise
+        // (Shared/languageFolder.h, BUGS.md G72)
+        if (timeGateWindowsEdition(homePath) && !language.empty() && language != kTimeGateInstalledLanguage)
+        {
+            printf(MAIN_TAG "Time Gate: Windows edition, its own language (not %s)\n", language.c_str());
+            language.clear();
+        }
         if (!language.empty() && language != kTimeGateInstalledLanguage && selectTimeGateLanguagePack(language))
             printf(MAIN_OK "Language folder: %s\n", languagePackFolder().c_str());
         language = "FRANCAIS";

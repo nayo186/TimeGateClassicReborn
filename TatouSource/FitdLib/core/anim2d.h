@@ -27,6 +27,17 @@ extern std::array<sAnim2d, 20> TabAnim2d;
 extern int NbAnim2D;
 extern sHybrid* PtrAnim2D;
 
+// Time Gate's Windows edition shown at 640 x 400: each camera's animations
+// drawn for that size (CAMERXnn.PAK), each with its own frames and times, as
+// its 640 program plays them (BUGS.md G80)
+struct sAnim2d640 {
+    sHybrid_Animation* pAnimation = nullptr;   // nullptr: drawn at 320 x 200
+    int frame = 0;
+    uint32_t time = 0;
+};
+extern std::array<sAnim2d640, 20> TabAnim2d640;
+extern sHybrid* PtrAnim2D640;
+
 // Stops every 2D animation
 void resetAnim2D();
 // Loads the 2D animations of a camera (ANIMnn.PAK)

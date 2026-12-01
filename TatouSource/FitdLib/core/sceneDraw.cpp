@@ -869,7 +869,13 @@ void AllRedraw(int flagFlip)
             // Time Gate: the water of a fountain over a player's picture was
             // a grey patch of the original picture (BUGS.md G59)
             const int reference = g_gameId == TIMEGATE ? TabAnim2d[num].pAnimation->anims.front().id : -1;
-            AffHyb(TabAnim2d[num].pAnim->id, 0, 0, PtrAnim2D, reference);
+            // Its 640 x 400 drawing over the Windows edition's 640 picture
+            // (BUGS.md G80)
+            const sAnim2d640& anim640 = TabAnim2d640[num];
+            if (anim640.pAnimation)
+                AffHyb640(anim640.pAnimation->anims[anim640.frame].id, PtrAnim2D640);
+            else
+                AffHyb(TabAnim2d[num].pAnim->id, 0, 0, PtrAnim2D, reference);
         }
         else {
             tObject* actorPtr = &ListObjets[currentDrawActor];

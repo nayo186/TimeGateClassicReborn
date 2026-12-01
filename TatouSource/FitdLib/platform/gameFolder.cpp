@@ -10,6 +10,7 @@
 #include "userFolder.h"
 #include "gameDisc.h"
 #include "gameFiles.h"
+#include "languageFolder.h"
 
 #include <SDL3/SDL.h>
 
@@ -297,6 +298,9 @@ void selectGameFolder(int argc, char* argv[])
         : game == Trilogy::AITD3 ? GameFilesOf::Aitd3
         : game == Trilogy::AITD2 ? GameFilesOf::Aitd2 : GameFilesOf::Aitd1;
     s_checkSource.folder = cd ? disc.image : dataFolder;
+    // Time Gate's Windows edition has other files (Shared/languageFolder.h)
+    if (s_checkSource.game == GameFilesOf::TimeGate && !cd && timeGateWindowsEdition(dataFolder))
+        s_checkSource.game = GameFilesOf::TimeGateWindows;
     if (cd)
     {
         s_checkSource.image = std::make_shared<CdImage>(discImage);
@@ -335,6 +339,14 @@ void selectGameFolder(int argc, char* argv[])
     s_exportsFolder = std::string(kExportsFolder) + "/";
     s_savesFolder = std::string(kSavesFolder) + "/";
     fs::create_directories(userFolder / kSavesFolder, error);
+    // Time Gate's Windows edition: saves of its own, in Saves/Windows. Its
+    // scripts are numbered otherwise than GOG's: a GOG save loaded into it
+    // closed the game (Shared/languageFolder.h, BUGS.md G75)
+    if (game == Trilogy::TimeGate && !cd && timeGateWindowsEdition(dataFolder))
+    {
+        s_savesFolder = std::string(kSavesFolder) + "/Windows/";
+        fs::create_directories(userFolder / kSavesFolder / "Windows", error);
+    }
     if (gog)
     {
         s_gogFolder = start.string();

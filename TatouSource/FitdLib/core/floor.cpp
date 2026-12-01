@@ -8,6 +8,7 @@
 ///////////////////////////////////////////////////////////////////////////////
 
 #include "common.h"
+#include "timeGateWindows.h"
 #include "coreHooks.h"
 #include "languagePack.h"
 #include "timeGatePath.h"
@@ -464,7 +465,21 @@ void LoadEtage(int floorNumber)
             snprintf(lightName, sizeof(lightName), "LGHT%02d%02d.GRD", floorNumber, camera);
             std::vector<u8> light;
             DataFile lightFile;
-            if (lightFile.open(lightName))
+            char pictures[16];
+            snprintf(pictures, sizeof(pictures), "CAMERA%02d", floorNumber);
+            TimeGateCameraEntries pieces;
+            if (timeGateCameraEntries(pictures, camera, pieces))
+            {
+                // The Windows edition: after the camera's picture in its
+                // CAMERAnn (timeGateWindows.h, BUGS.md G73)
+                const int size = getPakSize(pictures, pieces.light);
+                if (char* data = size > 0 ? loadPak(pictures, pieces.light) : nullptr)
+                {
+                    light.assign((u8*)data, (u8*)data + size);
+                    free(data);
+                }
+            }
+            else if (lightFile.open(lightName))
             {
                 light.resize(lightFile.size());
                 lightFile.read(light.data(), (int)light.size());

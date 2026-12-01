@@ -138,8 +138,10 @@
 	// Draws a 2D drawing (AITD2's sprites) at the current depth slice: `layer`
 	// is 320x200 pairs of colour and covered (1). reference: for a part of the
 	// background that moves (a camera's 2D animation), its first frame, as
-	// `layer`; over a player's picture only the change from it is drawn
-	void osystem_drawSpriteLayer(const u8* layer, const u8* reference = nullptr);
+	// `layer`; over a player's picture only the change from it is drawn.
+	// width x height: a layer of another size over the same screen (Time
+	// Gate's Windows edition, 640 x 400, BUGS.md G80)
+	void osystem_drawSpriteLayer(const u8* layer, const u8* reference = nullptr, int width = 320, int height = 200);
 
 	// Opens a frame of the renderer (creates its resources the first time)
 	void osystem_startFrame();

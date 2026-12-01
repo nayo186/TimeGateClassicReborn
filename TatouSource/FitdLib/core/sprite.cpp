@@ -68,7 +68,7 @@ void sHybrid_Sprite::read(uint8_t* buffer, int bufferSize) {
     dy = (uint16_t)lines.size();
 }
 
-void AffSpr(int spriteNumber, int X, int Y, u8* layer, std::vector<sHybrid_Sprite>& sprites) {
+void AffSpr(int spriteNumber, int X, int Y, u8* layer, std::vector<sHybrid_Sprite>& sprites, int width, int height) {
     if (spriteNumber < 0 || spriteNumber >= (int)sprites.size())
         return;
 
@@ -77,17 +77,17 @@ void AffSpr(int spriteNumber, int X, int Y, u8* layer, std::vector<sHybrid_Sprit
     Y -= sprite.dy;
     for (int y = 0; y < sprite.dy; y++) {
         int screenY = y + Y;
-        if (screenY < 0 || screenY >= 200)
+        if (screenY < 0 || screenY >= height)
             continue;
 
         auto& lineData = sprite.lines[y];
 
-        int currentOffset = screenY * 320 + X;
+        int currentOffset = screenY * width + X;
         for (int i = 0; i < lineData.blocks.size(); i++) {
             auto& block = lineData.blocks[i];
             currentOffset += block.unk0;
             int blockSize = (int)block.data.size();
-            if (currentOffset >= 0 && currentOffset + blockSize <= 64000)
+            if (currentOffset >= 0 && currentOffset + blockSize <= width * height)
             {
                 for (int k = 0; k < blockSize; k++)
                 {

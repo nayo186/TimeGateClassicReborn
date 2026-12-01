@@ -203,6 +203,9 @@ static bool s_depthSlicedThisFrame = false;
 static std::vector<bgfx::TextureHandle> s_spriteLayerTextures;
 static std::vector<bgfx::TextureHandle> s_spriteReferenceTextures;  // first frames (customSprite_ps)
 static int s_spriteLayersThisFrame = 0;
+// Layers of 640 x 400 (osystem_drawSpriteLayer with that size, BUGS.md G80)
+static std::vector<bgfx::TextureHandle> s_spriteLayerTextures640;
+static int s_spriteLayers640ThisFrame = 0;
 
 // Glass polygons of this frame (Original mode), drawn after the scene
 static std::vector<polyVertex> s_deferredGlass;
@@ -814,6 +817,7 @@ void osystem_startFrame()
     s_modelArea[0] = s_modelArea[1] = 1e9f;
     s_modelArea[2] = s_modelArea[3] = -1e9f;
     s_spriteLayersThisFrame = 0;
+    s_spriteLayers640ThisFrame = 0;
     s_deferredGlass.clear();
     s_sceneDarkThisFrame = false;
 
@@ -2163,12 +2167,25 @@ void osystem_drawMask(int roomId, int maskId)
     }
 }
 
-void osystem_drawSpriteLayer(const u8* layer, const u8* reference)
+void osystem_drawSpriteLayer(const u8* layer, const u8* reference, int width, int height)
 {
-    if (s_spriteLayersThisFrame >= (int)s_spriteLayerTextures.size())
-        s_spriteLayerTextures.push_back(bgfx::createTexture2D(320, 200, false, 1, bgfx::TextureFormat::RG8U, BGFX_SAMPLER_POINT));
-    const bgfx::TextureHandle texture = s_spriteLayerTextures[s_spriteLayersThisFrame++];
-    bgfx::updateTexture2D(texture, 0, 0, 0, 0, 320, 200, bgfx::copy(layer, 320 * 200 * 2));
+    bgfx::TextureHandle texture;
+    if (width == 640 && height == 400)
+    {
+        if (s_spriteLayers640ThisFrame >= (int)s_spriteLayerTextures640.size())
+            s_spriteLayerTextures640.push_back(bgfx::createTexture2D(640, 400, false, 1, bgfx::TextureFormat::RG8U, BGFX_SAMPLER_POINT));
+        texture = s_spriteLayerTextures640[s_spriteLayers640ThisFrame++];
+        reference = nullptr;   // drawn whole, over the 640 picture
+    }
+    else
+    {
+        width = 320;
+        height = 200;
+        if (s_spriteLayersThisFrame >= (int)s_spriteLayerTextures.size())
+            s_spriteLayerTextures.push_back(bgfx::createTexture2D(320, 200, false, 1, bgfx::TextureFormat::RG8U, BGFX_SAMPLER_POINT));
+        texture = s_spriteLayerTextures[s_spriteLayersThisFrame++];
+    }
+    bgfx::updateTexture2D(texture, 0, 0, 0, 0, (uint16_t)width, (uint16_t)height, bgfx::copy(layer, (uint32_t)width * height * 2));
 
     // Time Gate: a frame of the scene with 2D drawings and no 3D model is a
     // whole frame too (they come only from AllRedraw). Taken for one without
@@ -2180,8 +2197,10 @@ void osystem_drawSpriteLayer(const u8* layer, const u8* reference)
     static bgfx::ProgramHandle spriteProgram = BGFX_INVALID_HANDLE;
     static bgfx::UniformHandle spriteTextureUniform = BGFX_INVALID_HANDLE;
     static bgfx::UniformHandle paletteTextureUniform = BGFX_INVALID_HANDLE;
+    static bgfx::UniformHandle spriteSizeUniform = BGFX_INVALID_HANDLE;
     if (!bgfx::isValid(spriteProgram))
     {
+        spriteSizeUniform = bgfx::createUniform("u_spriteSize", bgfx::UniformType::Vec4);
         spriteProgram = loadBgfxProgram("maskBackground_vs", "sprite_ps");
         spriteTextureUniform = bgfx::createUniform("s_spriteTexture", bgfx::UniformType::Sampler);
         paletteTextureUniform = bgfx::createUniform("s_paletteTexture", bgfx::UniformType::Sampler);
@@ -2249,6 +2268,8 @@ void osystem_drawSpriteLayer(const u8* layer, const u8* reference)
         bgfx::submit(gameViewId, customSpriteProgram);
         return;
     }
+    const float size[4] = { (float)width, (float)height, 0.0f, 0.0f };
+    bgfx::setUniform(spriteSizeUniform, size);
     bgfx::submit(gameViewId, spriteProgram);
 }
 

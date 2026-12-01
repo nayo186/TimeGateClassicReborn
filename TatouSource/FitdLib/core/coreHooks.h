@@ -27,6 +27,16 @@ extern void (*g_onScreenPictureShown)(const char* pakName, int index);
 // PAK, its number and the 320x200 picture. Custom backgrounds replace it.
 extern void (*g_onSequenceFrameShown)(const char* pakName, int frame, const unsigned char* pixels);
 
+// A picture at its own size (RGBA) of what the 320x200 screen shows now:
+// Time Gate's Windows edition's video frames, 640x480 (right after
+// g_onSequenceFrameShown, BUGS.md G78), and its coins' menu, 640x400 (G79).
+// Custom backgrounds show it over the 320x200 one.
+// screen: the 320x200 picture it goes with, when it changes without a new
+// frame (the coins' menu): taken as the original in the same step, so the
+// big picture is never taken away meanwhile (BUGS.md G79); else nullptr
+extern void (*g_onFullPictureShown)(const char* name, int frame, const unsigned char* rgba, int width, int height,
+    const unsigned char* screen);
+
 // A frame of the start menu was drawn (the controller help goes over it).
 extern void (*g_onStartMenuDrawn)();
 
@@ -65,4 +75,12 @@ inline void coreSequenceFrameShown(const char* pakName, int frame, const unsigne
 {
     if (g_onSequenceFrameShown)
         g_onSequenceFrameShown(pakName, frame, pixels);
+}
+
+// The picture at its own size of what the screen shows now
+inline void coreFullPictureShown(const char* name, int frame, const unsigned char* rgba, int width, int height,
+    const unsigned char* screen = nullptr)
+{
+    if (g_onFullPictureShown)
+        g_onFullPictureShown(name, frame, rgba, width, height, screen);
 }

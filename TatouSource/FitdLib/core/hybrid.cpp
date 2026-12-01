@@ -146,3 +146,17 @@ void AffHyb(int index, int X, int Y, sHybrid* pHybrid, int referenceIndex) {
         drawEntity(referenceIndex, X, Y, pHybrid, s_referenceLayer, false);
     osystem_drawSpriteLayer(s_hybridLayer.data(), reference ? s_referenceLayer.data() : nullptr);
 }
+
+void AffHyb640(int index, sHybrid* pHybrid) {
+    if (!pHybrid || index < 0 || index >= (int)pHybrid->entities.size())
+        return;
+    static std::array<u8, 640 * 400 * 2> layer;
+    layer.fill(0);
+    for (auto& part : pHybrid->entities[index].parts) {
+        if (part.id != 1 || part.XY.empty())
+            continue;
+        // One line lower, as the 320 x 200 ones (drawEntity) at this size
+        AffSpr(part.cout + (((int)part.cin) << 8), part.XY[0][0], part.XY[0][1] + 2, layer.data(), pHybrid->sprites, 640, 400);
+    }
+    osystem_drawSpriteLayer(layer.data(), nullptr, 640, 400);
+}
