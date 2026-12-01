@@ -143,6 +143,13 @@ enum class AdvancedText
     ImprovedRemove,
     ImprovedFailed,
 #endif
+    TouchEdit,
+    TouchEditHint,
+    TouchSize,
+    TouchPickOne,
+    TouchOpacity,
+    TouchRestore,
+    TouchDone,
     Count
 };
 
@@ -687,6 +694,28 @@ inline const char* advancedText(AdvancedText text, int language)
           "Téléchargement impossible. Réessayez plus tard.", "Download non riuscito. Riprova più tardi.",
           "Download fehlgeschlagen. Später erneut versuchen." },
 #endif
+        // TouchEdit
+        { "Edit on-screen controls", "Editar controles táctiles", "Modifier les commandes tactiles",
+          "Modifica comandi touch", "Touch-Steuerung bearbeiten" },
+        // TouchEditHint
+        { "Drag each control with your finger. Touch one to change its size.",
+          "Arrastra cada control con el dedo. Toca uno para cambiar su tamaño.",
+          "Faites glisser chaque commande avec le doigt. Touchez-en une pour changer sa taille.",
+          "Trascina ogni comando con il dito. Toccane uno per cambiarne la dimensione.",
+          "Ziehe jedes Steuerelement mit dem Finger. Tippe eines an, um seine Größe zu ändern." },
+        // TouchSize
+        { "Size", "Tamaño", "Taille", "Dimensione", "Größe" },
+        // TouchPickOne
+        { "Touch a control to change its size", "Toca un control para cambiar su tamaño",
+          "Touchez une commande pour changer sa taille", "Tocca un comando per cambiarne la dimensione",
+          "Tippe ein Steuerelement an, um seine Größe zu ändern" },
+        // TouchOpacity
+        { "Opacity", "Opacidad", "Opacité", "Opacità", "Deckkraft" },
+        // TouchRestore
+        { "Restore original layout", "Restaurar como estaba", "Rétablir la disposition d'origine",
+          "Ripristina la disposizione originale", "Ursprüngliche Anordnung wiederherstellen" },
+        // TouchDone
+        { "Done", "Listo", "Terminé", "Fatto", "Fertig" },
     };
     if (language < 0 || language >= kAdvancedTextLanguages)
         language = 0;

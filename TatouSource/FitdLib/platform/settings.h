@@ -47,6 +47,18 @@ struct Settings
         char soundFont[128]; // Time Gate's music: a .sf2 of SoundFonts, empty = the one that comes with it
     } audio;
 
+    // The on-screen controls of touch screens (touchControls.cpp), changed by
+    // dragging them in F1 > Controls > Edit on-screen controls (BUGS.md G70)
+    struct TouchPlace {
+        bool moved;   // false: where it goes by default
+        float x, y;   // its centre, 0-1 of the window's width and height (when moved)
+        int size;     // percent of the default size, 50-200
+    };
+    struct {
+        TouchPlace place[6];   // TouchGroup order (touchControls.h)
+        int opacity;           // percent of the default opacity, 25-200
+    } touch;
+
     // Cheats (F1, core/cheats.cpp): none acts while enabled is off
     struct {
         bool enabled;
@@ -77,5 +89,9 @@ void loadSettings();
 
 // Writes the options and the controls to aitd_remaster.cfg
 void saveSettings();
+
+// The on-screen controls back where and as big as they are by default, at
+// the default opacity (not saved until saveSettings)
+void resetTouchLayout();
 
 #endif // _SETTINGS_H_

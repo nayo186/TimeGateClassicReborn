@@ -24,6 +24,7 @@
 #include "ui/menuBase.h"
 #include "menuFonts.h"
 #include "ui/menuGamepad.h"
+#include "touchControls.h"
 #include "bgfxGlue.h"
 
 #include <imgui.h>
@@ -78,6 +79,11 @@ static std::vector<std::string> s_narrators;   // looked for when the audio wind
 // saved when F1 closes
 static bool s_cheatsOpen = false;
 static bool s_cheatsJustOpened = false;
+
+// Editing the on-screen controls (touchControls.h, BUGS.md G70): opened from
+// the Controls window on a phone; the controls show over the paused game and
+// a small panel at the bottom changes their size and opacity
+static bool s_touchEditOpen = false;
 
 static void openControlsWindow()
 {
@@ -366,6 +372,58 @@ static void rendererCombo(float width)
 
 // The cheats window: "Enable cheats" and, under it, each cheat (greyed out
 // while cheats are off)
+// Back from editing the on-screen controls to the Controls window
+static void closeTouchEdit()
+{
+    touchControlsEndEdit();
+    s_touchEditOpen = false;
+    printf(CFG_TAG "Touch controls: edited (opacity %d %%)\n", g_settings.touch.opacity);
+    openControlsWindow();
+}
+
+// The panel of the on-screen controls' editing, at the bottom of the screen
+// (the controls are dragged on the screen itself)
+static void drawTouchEditWindow(float scale)
+{
+    if (!s_touchEditOpen)
+        return;
+    ImGuiIO& io = ImGui::GetIO();
+    const float width = (std::min)(620.0f * scale, io.DisplaySize.x * 0.9f);
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y - 8.0f * scale), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+    ImGui::SetNextWindowSize(ImVec2(width, 0.0f), ImGuiCond_Always);
+    if (ImGui::Begin("##touchEditWindow", nullptr, menu::kPanelFlags))
+    {
+        ImGui::TextWrapped("%s", text(AdvancedText::TouchEditHint));
+        const float labelWidth = ImGui::GetContentRegionAvail().x * 0.38f;
+        const int selected = touchControlsSelected();
+        if (selected >= 0)
+        {
+            ImGui::TextColored(kGoldLight, "%s: %s", text(AdvancedText::TouchSize), touchGroupName(selected));
+            ImGui::SameLine(labelWidth);
+            ImGui::SetNextItemWidth(-1.0f);
+            ImGui::SliderInt("##touchSize", &g_settings.touch.place[selected].size, 50, 200, "%d %%");
+        }
+        else
+            ImGui::TextDisabled("%s", text(AdvancedText::TouchPickOne));
+        ImGui::TextUnformatted(text(AdvancedText::TouchOpacity));
+        ImGui::SameLine(labelWidth);
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::SliderInt("##touchOpacity", &g_settings.touch.opacity, 25, 200, "%d %%");
+        ImGui::Spacing();
+        const float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) / 2.0f;
+        if (ImGui::Button(text(AdvancedText::TouchRestore), ImVec2(half, 0.0f)))
+        {
+            resetTouchLayout();
+            printf(CFG_TAG "Touch controls: original layout restored\n");
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(text(AdvancedText::TouchDone), ImVec2(half, 0.0f))
+            || (!ImGui::IsAnyItemActive() && ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
+            closeTouchEdit();
+    }
+    ImGui::End();
+}
+
 static void drawCheatsWindow(float scale)
 {
     if (!s_cheatsOpen)
@@ -425,7 +483,9 @@ void advancedOptionsDraw()
     s_capturing.store(capturing, std::memory_order_release);
     if (s_back.released(advancedOptionsIsOpen() && !capturing))
     {
-        if (s_controls.open)
+        if (s_touchEditOpen)
+            closeTouchEdit();
+        else if (s_controls.open)
             s_controls.open = false;
         else if (s_audio.open)
             s_audio.open = false;
@@ -449,6 +509,11 @@ void advancedOptionsDraw()
                 textLanguage(), nullptr, false);
             s_audio.open = false;
             s_cheatsOpen = false;
+            if (s_touchEditOpen)
+            {
+                touchControlsEndEdit();
+                s_touchEditOpen = false;
+            }
             saveSettings();
         }
         return;
@@ -481,7 +546,7 @@ void advancedOptionsDraw()
     io.FontGlobalScale = fontScale;
     ImGui::PushFont(menuFonts().text);
 
-    const bool controlsOpen = s_controls.open || s_audio.open || s_cheatsOpen;   // shown instead of the options
+    const bool controlsOpen = s_controls.open || s_audio.open || s_cheatsOpen || s_touchEditOpen;   // shown instead of the options
     if (!controlsOpen && ImGui::Begin("##advancedOptions", nullptr, menu::kPanelFlags))
     {
         ImGui::PushFont(menuFonts().header);
@@ -677,6 +742,7 @@ void advancedOptionsDraw()
     controlsStyle.fontScale = 1.0f;   // the global font scale already applies
     controlsStyle.titleColor = kGoldLight;
     controlsStyle.titleFont = menuFonts().header;
+    controlsStyle.offerTouchEdit = true;   // the button exists only on Android
 #ifdef CLASSIC_REBORN_EDITION_TIMEGATE
     controllerDrawingTexture(&controlsStyle.padPicture, &controlsStyle.padPictureAspect);
 #endif
@@ -692,12 +758,19 @@ void advancedOptionsDraw()
             printf(CFG_TAG "Controls: %s = %s\n", gameActionId((GameAction)a), bindingsToText(s_controlBindings[a]).c_str());
         }
     }
+    if (s_controls.touchEditRequested)
+    {
+        s_controls.touchEditRequested = false;
+        s_touchEditOpen = true;
+        touchControlsStartEdit();
+    }
     std::string voices = g_settings.audio.voices;
     if (drawAudioWindow(s_audio, g_settings.audio.musicVolume, g_settings.audio.soundVolume, voices, s_narrators,
         textLanguage(), false, controlsStyle))
         snprintf(g_settings.audio.voices, sizeof(g_settings.audio.voices), "%s", voices.c_str());
 
     drawCheatsWindow(scale);
+    drawTouchEditWindow(scale);
 
     io.FontGlobalScale = gameFontScale;
     ImGui::PopFont();

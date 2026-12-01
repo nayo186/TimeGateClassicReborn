@@ -92,6 +92,8 @@ It is built for every Mac with macOS 11 or newer, Apple Silicon and Intel, from 
 
 **On-screen controls.** A semi-transparent controller over the game: the **D-pad** is the tank control, the **stick** (where you put your thumb on the left half) walks where you push it, and **A**, **B**, **Start**, **Back** and **RT** do what they do on a controller (see [Controls](#controls)). They hide when a controller or a keyboard is used, and come back with a touch. In **Controls**, the **Controller** tab is a list on the phone: tap a button to remove it, or **+ Add**. The menus work with the finger.
 
+**Moving and resizing them.** In **F1 > Controls**, **Controller** tab, **Edit on-screen controls** shows them over the paused game: drag each one (the stick, the D-pad, the A B buttons, Back, Start, RT) where you like, touch one to change its size with **Size** (50 to 200 %), and make them all more or less see-through with **Opacity**. **Restore original layout** puts everything back as it was, and **Done** saves it. The places are kept as parts of the screen, so they fit another phone too.
+
 **Updates.** As on the PC, the launcher offers a newer version when there is one: Android asks you to update the app; accept. Your game, saves and options are kept.
 
 ## Languages

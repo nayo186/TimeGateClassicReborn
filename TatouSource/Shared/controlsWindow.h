@@ -43,6 +43,7 @@ struct ControlsWindowState
 #ifdef CLASSIC_REBORN_EDITION_TIMEGATE
     int padChoice = -1;          // the part of the controller whose list is open
 #endif
+    bool touchEditRequested = false;   // "Edit on-screen controls" pressed (the host edits them)
 };
 
 // Short name of an input for the window
@@ -143,6 +144,7 @@ struct ControlsWindowStyle
     ImTextureID padPicture = 0;      // the controller drawing (ui/controllerPicture.h), as a texture of the host
     float padPictureAspect = 0.0f;   // its height / width
 #endif
+    bool offerTouchEdit = false;     // the game on a phone: "Edit on-screen controls" (BUGS.md G70)
 };
 
 #ifdef CLASSIC_REBORN_EDITION_TIMEGATE
@@ -799,6 +801,13 @@ inline bool drawControlsWindow(ControlsWindowState& state, std::vector<std::vect
             menu::helpWhenFocused(text(AdvancedText::VibrationHelp));
             menu::helpMarker(text(AdvancedText::VibrationHelp));
 #ifdef __ANDROID__
+            // The on-screen controls are moved and resized over the game:
+            // this window closes and the host shows them to edit
+            if (style.offerTouchEdit && ImGui::Button(text(AdvancedText::TouchEdit), ImVec2(-1.0f, 0.0f)))
+            {
+                state.touchEditRequested = true;
+                state.requestClose = true;
+            }
             ImGui::EndDisabled();
             // On a phone a list, as the keyboard's (BUGS.md G53)
             if (drawPadList(state, bindings, style, language, gamepad, busy, footer))
@@ -827,6 +836,13 @@ inline bool drawControlsWindow(ControlsWindowState& state, std::vector<std::vect
         changed = true;
     menu::helpWhenFocused(text(AdvancedText::VibrationHelp));
     menu::helpMarker(text(AdvancedText::VibrationHelp));
+#ifdef __ANDROID__
+    if (style.offerTouchEdit && ImGui::Button(text(AdvancedText::TouchEdit), ImVec2(-1.0f, 0.0f)))
+    {
+        state.touchEditRequested = true;
+        state.requestClose = true;
+    }
+#endif
     ImGui::EndDisabled();
     ImGui::TextWrapped("%s", text(AdvancedText::ControlsHelp));
     ImGui::Separator();
