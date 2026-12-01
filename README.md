@@ -28,7 +28,7 @@ The engine comes from FITD, which reverse engineered the DOS engine of *Alone in
 - Or **Linux**, 64-bit (x86-64): Ubuntu 22.04, Linux Mint 21, Debian 12, Fedora 37 or newer, or any other distribution of the same age, with a graphics card that supports Vulkan or OpenGL.
 - Or **macOS** 11 or newer, Apple Silicon or Intel (experimental).
 - Or **Android** 7 or newer on a 64-bit phone or tablet (experimental).
-- Your own copy of *Time Gate: Knight's Chase*: the GOG edition (English, Spanish, German or Italian), or the French CD (*Time Gate : Le Secret du Templier*) with its files copied to a folder (see [Getting started](#getting-started)), or the Windows SVGA CD.
+- Your own copy of *Time Gate: Knight's Chase*: the GOG edition (English, Spanish, German or Italian), or the French CD (*Time Gate : Le Secret du Templier*) with its files copied to a folder (see [Getting started](#getting-started)), or the Windows SVGA CD. The CDs work as an image (`.iso`, or `.bin` + `.cue`) or with their files copied.
 - Nothing else to install: no .NET, no Visual C++ Redistributable, no DirectX setup, no Linux packages. Unpack and run the launcher.
 
 **To build the project**: see [Building](#building).
@@ -53,8 +53,10 @@ The engine comes from FITD, which reverse engineered the DOS engine of *Alone in
 2. Run **`Launcher.exe`** (next to `Tatou.exe`). On Linux and macOS: **`Launcher`** (next to `Tatou`).
 3. Press **Browse** and choose your game folder:
    - the **GOG installation** of *Time Gate* (the folder with `goggame-1365065972.info`). Nothing is extracted or written there;
-   - or a **copy of the game files** (a folder with `PURSUIT.PAK` and the other `.PAK` files, with the videos in its `cd/TIMEGATE` folder, as GOG installs them). For the French CD, copy the files of its `TIMEGATE` folder into a folder and its `.MUX` videos into `cd/TIMEGATE` inside it.
-   - or the **Windows SVGA CD**: copy its `KNIGHTS` and `ANIM2D` folders into one folder and choose `KNIGHTS`. It plays in its own language, with its own saves (in `Saves\Windows`).
+   - or the folder with your **CD image** (`.iso`, or `.bin` + `.cue`) of the French CD or of the Windows SVGA CD. Everything is read from the image: nothing to copy, nothing written there;
+   - or a **copy of the game files** (a folder with `PURSUIT.PAK` and the other `.PAK` files, with the videos in its `cd/TIMEGATE` folder, as GOG installs them). For the French CD, copy the files of its `TIMEGATE` folder into a folder and its `.MUX` videos into `cd/TIMEGATE` inside it. For the Windows SVGA CD, copy its `KNIGHTS` and `ANIM2D` folders into one folder and choose `KNIGHTS`.
+   
+   The Windows SVGA CD plays in its own language, with its own saves (in `Saves\Windows`).
 4. Press **Play**.
 
 In the game, **Esc** opens the menu of coins, as in the original: new game, save, load, sound, volume, introduction, difficulty and quit.

@@ -12,6 +12,7 @@
 #include "coreHooks.h"
 #include "languagePack.h"
 #include "languageFolder.h"
+#include "gameFolder.h"
 #include <algorithm>
 #include <cctype>
 
@@ -82,7 +83,7 @@ void applyLaunchOptions()
         // The Windows edition plays in its own language: the language packs
         // are made from GOG's edition, whose scripts are numbered otherwise
         // (Shared/languageFolder.h, BUGS.md G72)
-        if (timeGateWindowsEdition(homePath) && !language.empty() && language != kTimeGateInstalledLanguage)
+        if (timeGateWindowsInstall() && !language.empty() && language != kTimeGateInstalledLanguage)
         {
             printf(MAIN_TAG "Time Gate: Windows edition, its own language (not %s)\n", language.c_str());
             language.clear();

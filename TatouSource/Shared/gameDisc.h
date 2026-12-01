@@ -6,7 +6,9 @@
 // its .bin (one or one per track), or an .iso, .bin or .img alone (files but
 // no music). The game's files are read straight from its INDARK (INDARK2,
 // INDARK3; Jack's from JACK) folder and the music from its tracks; nothing is
-// extracted. Its files are checked against the editions we know, as those of
+// extracted. Time Gate's CDs too: the French one (everything in TIMEGATE, its
+// videos too) and the Windows SVGA one (KNIGHTS, with KNIGHTS/320 and
+// KNIGHTS/640, and the videos in ANIM2D; BUGS.md G81). Its files are checked against the editions we know, as those of
 // any data folder (gameFiles.h). Used by the launcher and the game.
 // Header-only.
 ///////////////////////////////////////////////////////////////////////////////
@@ -26,20 +28,46 @@
 static const char* const kGameDiscFolder[3] = { "INDARK", "INDARK2", "INDARK3" };
 static const char* const kGameDiscMarker[3] = { "LISTBOD2.PAK", "MER.PAK", "AN1.PAK" };
 
+// Time Gate (game 3): its folder on the French CD and on the Windows SVGA CD
+static const int kTimeGateDisc = 3;
+static const char* const kTimeGateDiscFolders[2] = { "TIMEGATE", "KNIGHTS" };
+static const char* const kTimeGateDiscMarker = "PURSUIT.PAK";
+static const char* const kTimeGateWindowsDiscFolder = "KNIGHTS";
+static const char* const kTimeGateDiscVideos = "ANIM2D";   // the Windows CD's videos
+
 struct GameDisc
 {
-    int game = -1;                  // 0 AITD1, 1 AITD2, 2 AITD3, -1 no game's CD
+    int game = -1;                  // 0 AITD1, 1 AITD2, 2 AITD3, 3 Time Gate, -1 no game's CD
+    std::string folder;             // the game's folder on the CD (INDARK...)
     std::filesystem::path image;    // the image (the data track)
     std::filesystem::path cue;      // its track list, empty if none
 };
 
-// The game of an opened CD image, -1 if none
-inline int gameOfDisc(const CdImage& image)
+// The game of an opened CD image (-1 if none) and its folder on it
+inline int gameOfDisc(const CdImage& image, std::string* folder = nullptr)
 {
     for (int game = 0; game < 3; game++)
         if (image.hasFile(kGameDiscFolder[game], kGameDiscMarker[game]))
+        {
+            if (folder)
+                *folder = kGameDiscFolder[game];
             return game;
+        }
+    for (const char* timeGate : kTimeGateDiscFolders)
+        if (image.hasFile(timeGate, kTimeGateDiscMarker))
+        {
+            if (folder)
+                *folder = timeGate;
+            return kTimeGateDisc;
+        }
     return -1;
+}
+
+// Time Gate's Windows SVGA edition on its CD (Shared/languageFolder.h,
+// timeGateWindowsEdition, for its files copied to a folder)
+inline bool isTimeGateWindowsDisc(const GameDisc& disc)
+{
+    return disc.game == kTimeGateDisc && disc.folder == kTimeGateWindowsDiscFolder;
 }
 
 // The CD image of a game in a folder, opened in `image`: a .cue first (its
@@ -63,7 +91,7 @@ inline GameDisc findGameDisc(const std::filesystem::path& folder, CdImage& image
     for (const fs::path& cue : cues)
     {
         const fs::path file = CdImage::cueImageFile(cue);
-        if (!file.empty() && image.open(file, cue) && (disc.game = gameOfDisc(image)) >= 0)
+        if (!file.empty() && image.open(file, cue) && (disc.game = gameOfDisc(image, &disc.folder)) >= 0)
         {
             disc.image = file;
             disc.cue = cue;
@@ -72,7 +100,7 @@ inline GameDisc findGameDisc(const std::filesystem::path& folder, CdImage& image
     }
     for (const fs::path& file : images)
     {
-        if (image.open(file) && (disc.game = gameOfDisc(image)) >= 0)
+        if (image.open(file) && (disc.game = gameOfDisc(image, &disc.folder)) >= 0)
         {
             disc.image = file;
             return disc;

@@ -4,8 +4,8 @@
 //
 // A CD image, only read: an .iso (2048-byte sectors) or a .bin / GOG's
 // GAME.GOG (raw 2352-byte sectors, the kind is found from the image itself).
-// The files of the first level of folders of the CD (ISO 9660, e.g.
-// INDARK/000123.VOC) and, when a track list (.cue, GOG's GAME.INS) is given,
+// The files of the first two levels of folders of the CD (ISO 9660, e.g.
+// INDARK/000123.VOC, KNIGHTS/320/ITD_RESS.PAK) and, when a track list (.cue, GOG's GAME.INS) is given,
 // its tracks (the music): in the image itself or, as CD rips often are, one
 // .bin per track named in the .cue. Used by the game (GOG installations, the
 // player's CD, narrators' voices) and by the launcher (finding games and
@@ -66,7 +66,8 @@ public:
         if (!found)
             return false;
 
-        // The root folder, then each folder in it
+        // The root folder, each folder in it and the folders in those (Time
+        // Gate's Windows CD keeps files in KNIGHTS/320 and KNIGHTS/640)
         std::vector<unsigned char> root;
         if (!readExtent(file, get32(descriptor + 158), get32(descriptor + 166), root))
             return false;
@@ -77,8 +78,15 @@ public:
             {
                 forEachRecord(data, [&](const unsigned char* entry, const std::string& entryName, bool entryFolder)
                 {
+                    std::vector<unsigned char> inner;
                     if (!entryFolder)
                         m_files[name + "/" + entryName] = { get32(entry + 2), get32(entry + 10) };
+                    else if (readExtent(file, get32(entry + 2), get32(entry + 10), inner))
+                        forEachRecord(inner, [&](const unsigned char* innerEntry, const std::string& innerName, bool innerFolder)
+                        {
+                            if (!innerFolder)
+                                m_files[name + "/" + entryName + "/" + innerName] = { get32(innerEntry + 2), get32(innerEntry + 10) };
+                        });
                 });
             }
         });
@@ -89,7 +97,7 @@ public:
 
     // The image file
     const std::filesystem::path& path() const { return m_path; }
-    // How many files its first level of folders has
+    // How many files its folders have
     int fileCount() const { return (int)m_files.size(); }
     // Its tracks, from the track list (empty without one)
     const std::vector<CdTrack>& tracks() const { return m_tracks; }
@@ -99,7 +107,15 @@ public:
         return m_files.count(upper(folder) + "/" + upper(name)) != 0;
     }
 
-    // The names of the files in a folder of the CD (upper case)
+    // The size of a file of the CD in bytes, -1 if it is not there
+    long long fileSize(const std::string& folder, const std::string& name) const
+    {
+        auto found = m_files.find(upper(folder) + "/" + upper(name));
+        return found == m_files.end() ? -1 : (long long)found->second.size;
+    }
+
+    // The names of the files in a folder of the CD (upper case; those of its
+    // folders as "320/ITD_RESS.PAK")
     std::vector<std::string> filesIn(const std::string& folder) const
     {
         std::vector<std::string> names;

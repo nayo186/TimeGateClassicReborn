@@ -186,13 +186,29 @@ inline const char* timeGateLanguageFolder(const char* language)
 // Time Gate: the language of the edition in a data folder (its PAK's name,
 // e.g. "ESPAGNOL"), from the size of its FRANCAIS.PAK (each GOG edition and
 // the French CD have their own, Shared/knownEditions.h); empty if unknown
-inline std::string installedLanguageTimeGate(const std::filesystem::path& gameData)
+// The language of a FRANCAIS.PAK of this size; empty if unknown
+inline std::string timeGateLanguageOfSize(uintmax_t size)
 {
-    namespace fs = std::filesystem;
     static const struct { uintmax_t size; const char* language; } editions[] = {
         { 7278, "ENGLISH" }, { 7644, "ESPAGNOL" }, { 8328, "DEUTSCH" }, { 7548, "ITALIANO" }, { 7890, "FRANCAIS" },
         { 8499, "ESPAGNOL" },   // the Spanish Windows edition (timeGateWindowsEdition)
     };
+    for (const auto& edition : editions)
+        if (edition.size == size)
+            return edition.language;
+    return std::string();
+}
+
+// The same, for the game's CD image (its folder on the CD, Shared/gameDisc.h)
+inline std::string installedLanguageTimeGate(const CdImage& image, const std::string& folder)
+{
+    const long long size = image.fileSize(folder, "FRANCAIS.PAK");
+    return size < 0 ? std::string() : timeGateLanguageOfSize((uintmax_t)size);
+}
+
+inline std::string installedLanguageTimeGate(const std::filesystem::path& gameData)
+{
+    namespace fs = std::filesystem;
     std::error_code ec;
     for (const fs::directory_entry& entry : fs::directory_iterator(gameData, ec))
     {
@@ -201,11 +217,7 @@ inline std::string installedLanguageTimeGate(const std::filesystem::path& gameDa
             c = (char)toupper((unsigned char)c);
         if (name != "FRANCAIS.PAK")
             continue;
-        const uintmax_t size = entry.file_size(ec);
-        for (const auto& edition : editions)
-            if (edition.size == size)
-                return edition.language;
-        break;
+        return timeGateLanguageOfSize(entry.file_size(ec));
     }
     return std::string();
 }

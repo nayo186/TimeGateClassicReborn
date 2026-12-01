@@ -181,6 +181,8 @@ struct GameInstall
     bool valid = false;
     bool gog = false;
     bool disc = false;      // the player's CD as an image (Shared/gameDisc.h)
+    std::string discFolder; // its game folder on the CD (INDARK..., TIMEGATE, KNIGHTS)
+    bool timeGateWindows = false;   // Time Gate's Windows SVGA edition, copied or its CD
     int game = -1;          // 0 AITD1 (with Jack), 1 AITD2, 2 AITD3, 3 Time Gate
     fs::path root;          // the folder Tatou starts in
     fs::path gameData;      // the game's PAKs, with the language PAKs
@@ -267,6 +269,7 @@ static GameInstall findGameInstall(const std::string& folder)
         install.jackData = path / "JACK";
         // Time Gate's GOG installation is never written to, as the others
         install.gog = game == kTimeGateGame && timeGateGog(path);
+        install.timeGateWindows = game == kTimeGateGame && timeGateWindowsEdition(path);
         // Debug mode keeps a copy's options inside it; otherwise UserData
         install.configFolder = (s_debugMode && !install.gog) ? path : userDataFolder();
         return install;
@@ -278,6 +281,8 @@ static GameInstall findGameInstall(const std::string& folder)
     {
         install.valid = install.disc = true;
         install.game = disc.game;
+        install.discFolder = disc.folder;
+        install.timeGateWindows = isTimeGateWindowsDisc(disc);
         install.root = path;
         install.configFolder = userDataFolder();
     }
@@ -347,7 +352,7 @@ std::vector<GameFilesSource> gameFilesSources(const std::string& folder)
     GameFilesSource game, jack;
     game.game = games[install.game];
     // Time Gate's Windows edition has other files (Shared/languageFolder.h)
-    if (game.game == GameFilesOf::TimeGate && !install.disc && timeGateWindowsEdition(install.gameData))
+    if (install.timeGateWindows)
         game.game = GameFilesOf::TimeGateWindows;
     jack.game = GameFilesOf::Jack;
     jack.prefix = "JACK/";
@@ -356,11 +361,11 @@ std::vector<GameFilesSource> gameFilesSources(const std::string& folder)
     {
         auto image = std::make_shared<CdImage>();
         const GameDisc disc = findGameDisc(install.root, *image);
-        if (disc.game < 0 || install.game >= kTrilogy)   // no Time Gate CD images
+        if (disc.game < 0)
             return {};
         game.folder = jack.folder = disc.image;
         game.image = jack.image = image;
-        game.imageFolder = kGogDataFolder[install.game];
+        game.imageFolder = disc.folder;
         jack.imageFolder = "JACK";
         hasJack = image->hasFile("JACK", "PERE.PAK");
     }
@@ -437,14 +442,17 @@ static std::vector<GameLanguage> findTimeGateLanguages(const GameInstall& instal
         { "ESPAGNOL", "SPANISH", "Español" }, { "DEUTSCH", "GERMAN", "Deutsch" },
     };
     std::vector<GameLanguage> found;
-    const std::string installed = installedLanguageTimeGate(install.gameData);
+    // Its CD image: the language of the FRANCAIS.PAK on it (BUGS.md G81)
+    CdImage image;
+    const std::string installed = install.disc ? (openFolderDisc(install, image) ? installedLanguageTimeGate(image, install.discFolder) : std::string())
+                                               : installedLanguageTimeGate(install.gameData);
     const char* installedName = "English";
     for (const auto& language : all)
         if (installed == language.pak)
             installedName = language.name;
     found.push_back({ kTimeGateInstalledLanguage, installedName });
     // The Windows edition: only its own language (languageFolder.h)
-    if (timeGateWindowsEdition(install.gameData))
+    if (install.timeGateWindows)
     {
         logLine("Time Gate: Windows edition (installed %s), no language folders over it", installed.c_str());
         return found;

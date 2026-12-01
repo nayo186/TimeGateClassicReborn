@@ -13,8 +13,10 @@
 #include "userFolder.h"
 #include "languageFolder.h"
 #include "gameFolder.h"
+#include "gameDisc.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <filesystem>
 #include <map>
@@ -150,19 +152,69 @@ static const std::vector<unsigned char>* imageFile(const char* name)
     return &found->second;
 }
 
-// A file of the game's CD image (the player's CD: gameFolder.h), read once
-// and kept; null if not there
+// Where a file the game asks for is on its CD image (the player's CD:
+// gameFolder.h): the folder and the name in it; false if not there. Time
+// Gate's videos are asked for as cd/TIMEGATE/ANn.MUX (the French CD keeps
+// them with the game, in TIMEGATE) or as ANIM2D/ANn.SMK and
+// ../ANIM2D/ANn.SMK (the Windows SVGA CD: ANIM2D next to KNIGHTS), and that
+// CD has ITD_RESS.PAK and LISTHYB.PAK only in KNIGHTS/320 (BUGS.md G81).
+// video: it is a video (read each time, not kept)
+static bool discPlace(const char* name, std::string& folder, std::string& file, bool* video = nullptr)
+{
+    folder = gameImageFolder();
+    if (folder.empty())
+        return false;
+    file = name;
+    auto startsWith = [&](const char* prefix) {
+        const size_t length = strlen(prefix);
+        if (file.size() < length)
+            return false;
+        for (size_t i = 0; i < length; i++)
+            if (toupper((unsigned char)file[i]) != toupper((unsigned char)prefix[i]))
+                return false;
+        return true;
+    };
+    bool isVideo = false;
+    if (const char* inFolder = imageVideoName(name))
+    {
+        file = inFolder;
+        isVideo = true;
+    }
+    else
+    {
+        for (const char* prefix : { "../ANIM2D/", "ANIM2D/" })
+            if (startsWith(prefix))
+            {
+                file = file.substr(strlen(prefix));
+                folder = kTimeGateDiscVideos;
+                isVideo = true;
+                break;
+            }
+    }
+    if (video)
+        *video = isVideo;
+    if (gameImageHasFile(folder.c_str(), file.c_str()))
+        return true;
+    if (!isVideo && gameImageHasFile(folder.c_str(), ("320/" + file).c_str()))
+    {
+        file = "320/" + file;
+        return true;
+    }
+    return false;
+}
+
+// A file of the game's CD image, read once and kept; null if not there
 static const std::vector<unsigned char>* discFile(const char* name)
 {
-    const std::string& folder = gameImageFolder();
-    if (folder.empty() || !gameImageHasFile(folder.c_str(), name))
+    std::string folder, file;
+    if (!discPlace(name, folder, file))
         return nullptr;
     std::lock_guard<std::mutex> lock(s_cacheMutex);
     auto found = s_discCache.find(name);
     if (found == s_discCache.end())
     {
         std::vector<unsigned char> data;
-        if (!gameImageReadFile(folder.c_str(), name, data))
+        if (!gameImageReadFile(folder.c_str(), file.c_str(), data))
             return nullptr;
         found = s_discCache.emplace(name, std::move(data)).first;
     }
@@ -198,7 +250,8 @@ bool dataFileExists(const char* name)
         return true;
     if (pathExists(homeFile(name)))
         return true;
-    return !gameImageFolder().empty() && gameImageHasFile(gameImageFolder().c_str(), name);
+    std::string folder, file;
+    return discPlace(name, folder, file);
 }
 
 SoLoud::AudioSource* languagePackCreateTrack(int track)
@@ -239,6 +292,16 @@ bool DataFile::open(const char* name)
     m_file = fopen(homeFile(name).c_str(), "rb");
     if (m_file)
         return true;
+    // A video of the game's CD: for this time only, as those of a language's
+    std::string folder, file;
+    bool video = false;
+    if (discPlace(name, folder, file, &video) && video)
+    {
+        if (!gameImageReadFile(folder.c_str(), file.c_str(), m_own))
+            return false;
+        m_memory = &m_own;
+        return true;
+    }
     m_memory = discFile(name);
     return m_memory != nullptr;
 }

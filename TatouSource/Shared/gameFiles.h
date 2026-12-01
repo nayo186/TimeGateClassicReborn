@@ -271,7 +271,10 @@ inline void checkGameFile(const GameFilesSource& source, const std::string& name
         cache.store(key, stamp, size, crc);
     }
     const std::string upperName = gameFilesDetail::upper(name);
-    if (isKnownGameFile(upperName, size, crc))
+    // A file in a folder of the CD's game folder (Time Gate's Windows CD:
+    // 320/ITD_RESS.PAK) is known by its own name
+    const size_t slash = upperName.rfind('/');
+    if (isKnownGameFile(slash == std::string::npos ? upperName : upperName.substr(slash + 1), size, crc))
         return;
     char line[160];
     snprintf(line, sizeof(line), "%s%s %u 0x%08X", source.prefix.c_str(), upperName.c_str(), size, crc);
@@ -304,8 +307,9 @@ inline void findMissingGameFiles(const GameFilesSource& source, const std::vecto
             if (name.compare(0, 6, "CAMERX") == 0 || name.compare(0, 6, "CYMERX") == 0 || name == "WINMUS.PAK")
                 continue;
             std::error_code ec;
-            if ((name == "ITD_RESS.PAK" || name == "LISTHYB.PAK") && !source.image
-                && std::filesystem::exists(source.folder / "320" / name, ec))
+            if ((name == "ITD_RESS.PAK" || name == "LISTHYB.PAK")
+                && (source.image ? std::find(names.begin(), names.end(), "320/" + name) != names.end()
+                                 : std::filesystem::exists(source.folder / "320" / name, ec)))
                 continue;
         }
         result.missing.push_back(source.prefix + name);

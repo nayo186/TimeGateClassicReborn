@@ -69,6 +69,9 @@ const std::string& gameCuePath();
 // The player's CD: the folder of the CD with the game's files ("INDARK",
 // "INDARK2", "INDARK3", "JACK"), read from the image; empty otherwise
 const std::string& gameImageFolder();
+// Time Gate's Windows SVGA edition is the game played (its files copied to a
+// folder, or its CD image), found by selectGameFolder (BUGS.md G72, G81)
+bool timeGateWindowsInstall();
 // The GOG or Steam installation's folder (empty for a copy or a CD image)
 const std::string& gogInstallFolder();
 // Checks the game's files against the editions we know (Shared/gameFiles.h)

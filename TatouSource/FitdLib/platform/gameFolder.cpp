@@ -48,6 +48,9 @@ const std::string& configFolder() { return s_configFolder; }
 const std::string& gameImagePath() { return s_image; }
 const std::string& gameCuePath() { return s_cue; }
 const std::string& gameImageFolder() { return s_imageFolder; }
+
+static bool s_timeGateWindows = false;   // Time Gate's Windows SVGA edition, copied or its CD
+bool timeGateWindowsInstall() { return s_timeGateWindows; }
 const std::string& gogInstallFolder() { return s_gogFolder; }
 
 static std::string s_picturesFolder = "backgrounds_custom/";
@@ -298,13 +301,15 @@ void selectGameFolder(int argc, char* argv[])
         : game == Trilogy::AITD3 ? GameFilesOf::Aitd3
         : game == Trilogy::AITD2 ? GameFilesOf::Aitd2 : GameFilesOf::Aitd1;
     s_checkSource.folder = cd ? disc.image : dataFolder;
-    // Time Gate's Windows edition has other files (Shared/languageFolder.h)
-    if (s_checkSource.game == GameFilesOf::TimeGate && !cd && timeGateWindowsEdition(dataFolder))
+    // Time Gate's Windows edition has other files (Shared/languageFolder.h),
+    // copied to a folder or on its CD (Shared/gameDisc.h, BUGS.md G81)
+    s_timeGateWindows = game == Trilogy::TimeGate && (cd ? isTimeGateWindowsDisc(disc) : timeGateWindowsEdition(dataFolder));
+    if (s_timeGateWindows)
         s_checkSource.game = GameFilesOf::TimeGateWindows;
     if (cd)
     {
         s_checkSource.image = std::make_shared<CdImage>(discImage);
-        s_checkSource.imageFolder = jack ? "JACK" : kGameDiscFolder[(int)game];
+        s_checkSource.imageFolder = jack ? "JACK" : disc.folder;
     }
     s_checkCache = dataFolder / "fileCheck.cfg";
 
@@ -342,7 +347,7 @@ void selectGameFolder(int argc, char* argv[])
     // Time Gate's Windows edition: saves of its own, in Saves/Windows. Its
     // scripts are numbered otherwise than GOG's: a GOG save loaded into it
     // closed the game (Shared/languageFolder.h, BUGS.md G75)
-    if (game == Trilogy::TimeGate && !cd && timeGateWindowsEdition(dataFolder))
+    if (s_timeGateWindows)
     {
         s_savesFolder = std::string(kSavesFolder) + "/Windows/";
         fs::create_directories(userFolder / kSavesFolder / "Windows", error);
@@ -358,7 +363,7 @@ void selectGameFolder(int argc, char* argv[])
     {
         s_image = disc.image.string();
         s_cue = disc.cue.string();
-        s_imageFolder = jack ? "JACK" : kGameDiscFolder[(int)game];
+        s_imageFolder = jack ? "JACK" : disc.folder;
     }
     // AITD3's music is in MUSIC; its CD image may be left out of a copy
     const std::string audioFrom = cd ? ", everything from the CD image " + s_image + " (" + s_imageFolder + ")"
