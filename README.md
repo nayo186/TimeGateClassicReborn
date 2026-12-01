@@ -28,7 +28,7 @@ The engine comes from FITD, which reverse engineered the DOS engine of *Alone in
 - Or **Linux**, 64-bit (x86-64): Ubuntu 22.04, Linux Mint 21, Debian 12, Fedora 37 or newer, or any other distribution of the same age, with a graphics card that supports Vulkan or OpenGL.
 - Or **macOS** 11 or newer, Apple Silicon or Intel (experimental).
 - Or **Android** 7 or newer on a 64-bit phone or tablet (experimental).
-- Your own copy of *Time Gate: Knight's Chase*: the GOG edition (English, Spanish, German or Italian), or the French CD (*Time Gate : Le Secret du Templier*) with its files copied to a folder (see [Getting started](#getting-started)).
+- Your own copy of *Time Gate: Knight's Chase*: the GOG edition (English, Spanish, German or Italian), or the French CD (*Time Gate : Le Secret du Templier*) with its files copied to a folder (see [Getting started](#getting-started)), or the Windows SVGA CD.
 - Nothing else to install: no .NET, no Visual C++ Redistributable, no DirectX setup, no Linux packages. Unpack and run the launcher.
 
 **To build the project**: see [Building](#building).
@@ -38,6 +38,7 @@ The engine comes from FITD, which reverse engineered the DOS engine of *Alone in
 - **Fixes** to how the game looked and behaved in its source port: drawing order, masks, palettes, collisions, sounds, script orders and more (see `docs/baseline/BUGS.md`, letter G).
 - **Launcher** with the cover of the game, **Play**, and windows for the options, the controls and the audio. The menus are in English, French, German, Italian and Spanish.
 - **The game in five languages**: English, Spanish, German and Italian (GOG) and French (the original CD). With one edition installed, the others can be added as language folders (see [Languages](#languages)).
+- **The Windows SVGA CD**: its videos, its 640x400 backgrounds, masks and animations, and its menu.
 - **Screen options**: resolution, aspect ratio, integer scaling, fullscreen, frame limit, VSync, graphics engine, and optional effects (edge smoothing, bloom, film grain, scanlines, ambient occlusion, sharper text) (see [Options](#options)).
 - **Custom backgrounds**: export every background, full-screen picture, mask and video of the game, enlarge or repaint them, and the game uses yours (see [Modding](#modding)).
 - **Music**: the game's MIDI music played with a General MIDI soundfont; the one that comes with the game, or any other you add (see [Music](#music)).
@@ -53,6 +54,7 @@ The engine comes from FITD, which reverse engineered the DOS engine of *Alone in
 3. Press **Browse** and choose your game folder:
    - the **GOG installation** of *Time Gate* (the folder with `goggame-1365065972.info`). Nothing is extracted or written there;
    - or a **copy of the game files** (a folder with `PURSUIT.PAK` and the other `.PAK` files, with the videos in its `cd/TIMEGATE` folder, as GOG installs them). For the French CD, copy the files of its `TIMEGATE` folder into a folder and its `.MUX` videos into `cd/TIMEGATE` inside it.
+   - or the **Windows SVGA CD**: copy its `KNIGHTS` and `ANIM2D` folders into one folder and choose `KNIGHTS`. It plays in its own language, with its own saves (in `Saves\Windows`).
 4. Press **Play**.
 
 In the game, **Esc** opens the menu of coins, as in the original: new game, save, load, sound, volume, introduction, difficulty and quit.
@@ -198,7 +200,7 @@ Found a bug? Please open an [issue](https://github.com/nayo186/TimeGateClassicRe
 
 - what happened and what you were doing (where in the game, if you can);
 - on which system: **Windows**, **Linux** (and which distribution) or **macOS** (and your Mac's model);
-- your edition of the game (GOG and its language, or the French CD) and the language you play in.
+- your edition of the game (GOG and its language, the French CD or the Windows SVGA CD) and the language you play in.
 
 It helps a lot to attach these files: drag them into the issue's text box. Close the game first, so the logs are complete:
 
