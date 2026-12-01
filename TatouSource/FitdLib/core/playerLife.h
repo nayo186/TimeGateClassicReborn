@@ -21,13 +21,13 @@ struct PlayerLife
 // The player's life of AITD1, Jack and AITD2, in a variable of their own;
 // null in the other games
 const PlayerLife* playerLife();
-// The player's life now in any of the four games (AITD3: the variable its
+// The player's life now in any game (AITD3 and Time Gate: the variable its
 // C_VAR 2 names, that of the hero being played); null if unknown
 s16* playerLifeValue();
 // The engine hit the player (animAction.cpp, through vibration.cpp)
 void notePlayerHit();
 // True within a second of that hit: the life the player's script takes then
-// is the hit's (vibration.cpp, AITD3's infinite life in cheats.cpp)
+// is the hit's (vibration.cpp, the infinite life of AITD3 and Time Gate in cheats.cpp)
 bool playerHitRecently();
 // A saved game was loaded: no hit before it counts
 void forgetPlayerHit();

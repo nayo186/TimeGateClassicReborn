@@ -153,6 +153,7 @@ The launcher (its **Options**, **Controls** and **Audio** cards) and the in-game
 | Custom backgrounds | Uses your pictures instead of the originals (see [Modding](#modding)) |
 | Audio | Music volume, voices and effects volume |
 | Controls | The inputs of every action, modern left stick, controller vibration |
+| Cheats | Infinite life: hits never take the knight's life (the deaths the story has prepared, such as traps, still kill) |
 
 ## Folders
 

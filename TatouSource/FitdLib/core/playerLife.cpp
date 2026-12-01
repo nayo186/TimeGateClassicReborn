@@ -53,8 +53,8 @@ s16* playerLifeValue()
     int var = -1;
     if (const PlayerLife* life = playerLife())
         var = life->var;
-    else if (g_gameId == AITD3 && CVars.size() >= 3)
-        var = CVars[2];   // as difficultyHeroLife (AITD3.cpp)
+    else if ((g_gameId == AITD3 || g_gameId == TIMEGATE) && CVars.size() >= 3)
+        var = CVars[2];   // as difficultyHeroLife (AITD3.cpp); Time Gate the same (vars[5], BUGS.md G71)
     if (var < 0 || var >= varSize / 2)
         return nullptr;
     return &vars[var];

@@ -10,7 +10,8 @@
 #include "playerLife.h"
 #include "settings.h"
 
-// AITD3: its life (the variable its C_VAR 2 names, vars[14] for Carnby) is
+// AITD3 and Time Gate: the life (the variable C_VAR 2 names: vars[14] for
+// Carnby in AITD3, vars[5] for the knight in Time Gate, BUGS.md G71) is
 // put back only when the engine's hit on the player took it, within a
 // second; any other change of the scripts goes on, so their deaths (the
 // gunman after 12 shots, being swallowed, a fall) still kill: the hero is
@@ -39,7 +40,7 @@ static void applyCheatsAITD3()
 
 void applyCheats()
 {
-    if (g_gameId == AITD3)
+    if (g_gameId == AITD3 || g_gameId == TIMEGATE)
     {
         applyCheatsAITD3();
         return;
