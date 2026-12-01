@@ -877,6 +877,33 @@ void GereDec()
 
     if (!inStageZone)
         s_stageZoneHeld[currentProcessedActorIdx] = StageZoneHeld();
+
+    // Time Gate: an object on no scene zone (type 9) but a few units from
+    // one's edge counts as on it. Stopped by a scene (the ring for the old man,
+    // floor 8), the hero's stopping step could take him 3 units out of the
+    // zone his script asks for, and he could not move back in: the game was
+    // stuck. Our smaller steps (60 frames a second) let him enter the zone
+    // only just, where the original's bigger ones took him further in
+    // (TIMEGATE.EXE 3D87A tests the point as we do; BUGS.md G82)
+    if (g_gameId == TIMEGATE && currentProcessedActorPtr->HARD_DEC == -1 && !flagFloorChange
+        && currentProcessedActorPtr->room >= 0 && currentProcessedActorPtr->room < getNumberOfRoom())
+    {
+        const int kNear = 10;
+        const int x = currentProcessedActorPtr->roomX + currentProcessedActorPtr->stepX;
+        const int y = currentProcessedActorPtr->roomY + currentProcessedActorPtr->stepY;
+        const int z = currentProcessedActorPtr->roomZ + currentProcessedActorPtr->stepZ;
+        roomDataStruct* pRoomData = &roomDataTable[currentProcessedActorPtr->room];
+        for (u32 i = 0; i < pRoomData->numSceZone; i++)
+        {
+            const sceZoneStruct& zone = pRoomData->sceZoneTable[i];
+            if (zone.type == 9 && x >= zone.zv.ZVX1 - kNear && x <= zone.zv.ZVX2 + kNear && y >= zone.zv.ZVY1 - kNear
+                && y <= zone.zv.ZVY2 + kNear && z >= zone.zv.ZVZ1 - kNear && z <= zone.zv.ZVZ2 + kNear)
+            {
+                currentProcessedActorPtr->HARD_DEC = (short)zone.parameter;
+                break;
+            }
+        }
+    }
 }
 
 int checkLineProjectionWithActors(int actorIdx, int X, int Y, int Z, int beta, int room, int param, int alpha)
