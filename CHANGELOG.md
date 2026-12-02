@@ -2,6 +2,12 @@
 
 Time Gate: Classic Reborn shares its engine with [Alone in the Dark: Classic Reborn](https://github.com/nayo186/AloneInTheDarkClassicReborn), built on [FITD](https://github.com/yaz0r/FITD) by yaz0r. The history of the engine is in those repositories; this one starts with the first release of *Time Gate*. Each fix is explained, with its cause, in `docs/baseline/BUGS.md` (letter G).
 
+## v1.0.4 (2026-12-02)
+
+The editing panel of the on-screen controls no longer covers them.
+
+- Android: while **Edit on-screen controls** is open, the panel hides while a control is dragged, and moves to the top or the bottom of the screen, away from the picked control, so a control can go anywhere (G83)
+
 ## v1.0.3 (2026-12-01)
 
 The Windows SVGA CD is now supported, both CDs can be played straight from their image, and the on-screen controls on Android can be moved and resized.
