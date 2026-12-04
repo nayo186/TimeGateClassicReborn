@@ -1152,6 +1152,21 @@ static const KnownGameFile kKnownTimeGateFr[] = {
     { "VARS.ITD", 534, 0x6E9E6130 },
 };
 
+// Time Gate in Brazilian Portuguese, the DOS CD (BUGS.md G84): the files that
+// are not the English ones; GOG does not sell it. Its game is in a FILES
+// folder of the CD, its videos (the French CD's) in TIMEGATE; its texts are
+// also FRANCAIS.PAK, its executable is not the English one either
+static const KnownGameFile kKnownTimeGatePt[] = {
+    { "DEFINES.ITD", 140, 0x0CFD56BC },
+    { "FRANCAIS.PAK", 7359, 0xD7CF19BF },
+    { "ITD_RESS.PAK", 1331000, 0x558B7220 },
+    { "LISTLIFE.PAK", 120043, 0x9A661DFC },
+    { "PRIORITY.ITD", 488, 0xD45C9B2B },
+    { "SAMPLES.PAK", 4989141, 0x658E8A64 },
+    { "TIMEGATE.EXE", 697585, 0xE1039F10 },
+    { "VARS.ITD", 534, 0xD2CC538A },
+};
+
 // Time Gate: Knight's Chase, the Windows "SVGA" edition (Spanish CD, 1996;
 // BUGS.md G72-G77): the files of its KNIGHTS folder, its ITD_RESS.PAK and
 // LISTHYB.PAK of 320 and of 640 (KNIGHTS\320 and \640 on the CD; the installer
@@ -1293,7 +1308,7 @@ inline const std::vector<KnownEdition>& knownEditions()
     static const std::vector<KnownEdition> editions = {
         EDITION(kKnownAitd1), EDITION(kKnownJack), EDITION(kKnownAitd2), EDITION(kKnownAitd2Gog),
         EDITION(kKnownAitd3), EDITION(kKnownAitd3es), EDITION(kKnownTimeGate), EDITION(kKnownTimeGateEs), EDITION(kKnownTimeGateDe), EDITION(kKnownTimeGateIt),
-        EDITION(kKnownTimeGateFr), EDITION(kKnownTimeGateWindows),
+        EDITION(kKnownTimeGateFr), EDITION(kKnownTimeGateWindows), EDITION(kKnownTimeGatePt),
     };
 #undef EDITION
     return editions;

@@ -35,8 +35,10 @@
 
 // The folder of AITD3's files on its CD
 static const char* const kLanguageImageFolder = "INDARK3";
-// Time Gate: the folder of the game on its CD (the French CD, BUGS.md G46)
+// Time Gate: the folder of the game on its CD (the French CD, BUGS.md G46),
+// and where the Brazilian CD keeps it (its videos stay in TIMEGATE, G84)
 static const char* const kTimeGateImageFolder = "TIMEGATE";
+static const char* const kTimeGateImageFilesFolder = "FILES";
 
 // The folder in Languages of a language, by the name of its PAK (ESPAGNOL:
 // Spanish); empty if it is not one of the game's languages
@@ -44,7 +46,7 @@ inline const char* languagePackName(const char* languagePak)
 {
     static const char* const names[][2] = {
         { "ENGLISH", "English" }, { "FRANCAIS", "French" }, { "ITALIANO", "Italian" },
-        { "ESPAGNOL", "Spanish" }, { "DEUTSCH", "German" },
+        { "ESPAGNOL", "Spanish" }, { "DEUTSCH", "German" }, { "PORTUGUES", "Portuguese" },
     };
     for (const auto& name : names)
         if (strcmp(languagePak, name[0]) == 0)
@@ -171,7 +173,7 @@ static const char* const kTimeGateInstalledLanguage = "INSTALLED";
 // them); empty if it is not one of the game's languages
 inline const char* timeGateLanguageFolder(const char* language)
 {
-    static const char* const folders[] = { "English", "French", "Italian", "Spanish", "German" };
+    static const char* const folders[] = { "English", "French", "Italian", "Spanish", "German", "Portuguese" };
     for (const char* folder : folders)
     {
         bool same = strlen(folder) == strlen(language);
@@ -192,6 +194,7 @@ inline std::string timeGateLanguageOfSize(uintmax_t size)
     static const struct { uintmax_t size; const char* language; } editions[] = {
         { 7278, "ENGLISH" }, { 7644, "ESPAGNOL" }, { 8328, "DEUTSCH" }, { 7548, "ITALIANO" }, { 7890, "FRANCAIS" },
         { 8499, "ESPAGNOL" },   // the Spanish Windows edition (timeGateWindowsEdition)
+        { 7359, "PORTUGUES" },  // the Brazilian CD (BUGS.md G84)
     };
     for (const auto& edition : editions)
         if (edition.size == size)
@@ -258,12 +261,20 @@ inline bool timeGateWindowsEdition(const std::filesystem::path& gameData)
 }
 
 // Time Gate: a language's CD image in its folder (the French CD as it came,
-// .iso or .bin/.cue: the whole game in its TIMEGATE folder), with the
-// texts, voices and scripts; false if there is none
-inline bool openTimeGateLanguageImage(const std::filesystem::path& folder, CdImage& image)
+// .iso or .bin/.cue: the whole game in its TIMEGATE folder; the Brazilian CD,
+// in FILES), with the texts, voices and scripts; false if there is none.
+// gameFolder: where the game's files are on it
+inline bool openTimeGateLanguageImage(const std::filesystem::path& folder, CdImage& image, const char** gameFolder = nullptr)
 {
-    return openLanguageImage(folder, "FRANCAIS.PAK", image, kTimeGateImageFolder)
-        && image.hasFile(kTimeGateImageFolder, "SAMPLES.PAK") && image.hasFile(kTimeGateImageFolder, "LISTLIFE.PAK");
+    for (const char* inImage : { kTimeGateImageFolder, kTimeGateImageFilesFolder })
+        if (openLanguageImage(folder, "FRANCAIS.PAK", image, inImage)
+            && image.hasFile(inImage, "SAMPLES.PAK") && image.hasFile(inImage, "LISTLIFE.PAK"))
+        {
+            if (gameFolder)
+                *gameFolder = inImage;
+            return true;
+        }
+    return false;
 }
 
 // Time Gate: a language in one file, a language pack: Languages\

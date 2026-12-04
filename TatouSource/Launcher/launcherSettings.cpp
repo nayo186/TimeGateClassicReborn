@@ -248,6 +248,10 @@ static GameInstall findGameInstall(const std::string& folder)
     fs::path path = toPath(folder);
     if (gogRootGame(path) < 0 && gogRootGame(path.parent_path()) >= 0)
         path = path.parent_path();   // GOG's INDARK (INDARK2, INDARK3) folder was chosen
+    // Time Gate's Brazilian CD copied as it came: the game in FILES, its
+    // videos in TIMEGATE next to it (BUGS.md G84)
+    if (!pathExists(path / kGameMarker[kTimeGateGame]) && pathExists(path / "FILES" / kGameMarker[kTimeGateGame]))
+        path = path / "FILES";
     const int gogGame = gogRootGame(path);
     if (gogGame >= 0)
     {
@@ -440,6 +444,7 @@ static std::vector<GameLanguage> findTimeGateLanguages(const GameInstall& instal
     static const struct { const char* pak; const char* folder; const char* name; } all[] = {
         { "ENGLISH", "ENGLISH", "English" }, { "FRANCAIS", "FRENCH", "Français" }, { "ITALIANO", "ITALIAN", "Italiano" },
         { "ESPAGNOL", "SPANISH", "Español" }, { "DEUTSCH", "GERMAN", "Deutsch" },
+        { "PORTUGUES", "PORTUGUESE", "Português" },   // the Brazilian CD (BUGS.md G84)
     };
     std::vector<GameLanguage> found;
     // Its CD image: the language of the FRANCAIS.PAK on it (BUGS.md G81)

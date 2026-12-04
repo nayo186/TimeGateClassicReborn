@@ -28,7 +28,7 @@ The engine comes from FITD, which reverse engineered the DOS engine of *Alone in
 - Or **Linux**, 64-bit (x86-64): Ubuntu 22.04, Linux Mint 21, Debian 12, Fedora 37 or newer, or any other distribution of the same age, with a graphics card that supports Vulkan or OpenGL.
 - Or **macOS** 11 or newer, Apple Silicon or Intel (experimental).
 - Or **Android** 7 or newer on a 64-bit phone or tablet (experimental).
-- Your own copy of *Time Gate: Knight's Chase*: the GOG edition (English, Spanish, German or Italian), or the French CD (*Time Gate : Le Secret du Templier*) with its files copied to a folder (see [Getting started](#getting-started)), or the Windows SVGA CD. The CDs work as an image (`.iso`, or `.bin` + `.cue`) or with their files copied.
+- Your own copy of *Time Gate: Knight's Chase*: the GOG edition (English, Spanish, German or Italian), or the French CD (*Time Gate : Le Secret du Templier*) with its files copied to a folder (see [Getting started](#getting-started)), or the Windows SVGA CD, or the Brazilian Portuguese CD. The CDs work as an image (`.iso`, or `.bin` + `.cue`) or with their files copied.
 - Nothing else to install: no .NET, no Visual C++ Redistributable, no DirectX setup, no Linux packages. Unpack and run the launcher.
 
 **To build the project**: see [Building](#building).
@@ -36,8 +36,8 @@ The engine comes from FITD, which reverse engineered the DOS engine of *Alone in
 ## What it adds
 
 - **Fixes** to how the game looked and behaved in its source port: drawing order, masks, palettes, collisions, sounds, script orders and more (see `docs/baseline/BUGS.md`, letter G).
-- **Launcher** with the cover of the game, **Play**, and windows for the options, the controls and the audio. The menus are in English, French, German, Italian and Spanish.
-- **The game in five languages**: English, Spanish, German and Italian (GOG) and French (the original CD). With one edition installed, the others can be added as language folders (see [Languages](#languages)).
+- **Launcher** with the cover of the game, **Play**, and windows for the options, the controls and the audio. The menus are in English, French, German, Italian, Spanish and Portuguese.
+- **The game in six languages**: English, Spanish, German and Italian (GOG), French (the original CD) and Brazilian Portuguese (the Brazilian CD). With one edition installed, the others can be added as language folders (see [Languages](#languages)).
 - **The Windows SVGA CD**: its videos, its 640x400 backgrounds, masks and animations, and its menu.
 - **Screen options**: resolution, aspect ratio, integer scaling, fullscreen, frame limit, VSync, graphics engine, and optional effects (edge smoothing, bloom, film grain, scanlines, ambient occlusion, sharper text) (see [Options](#options)).
 - **Custom backgrounds**: export every background, full-screen picture, mask and video of the game, enlarge or repaint them, and the game uses yours (see [Modding](#modding)).
@@ -53,8 +53,8 @@ The engine comes from FITD, which reverse engineered the DOS engine of *Alone in
 2. Run **`Launcher.exe`** (next to `Tatou.exe`). On Linux and macOS: **`Launcher`** (next to `Tatou`).
 3. Press **Browse** and choose your game folder:
    - the **GOG installation** of *Time Gate* (the folder with `goggame-1365065972.info`). Nothing is extracted or written there;
-   - or the folder with your **CD image** (`.iso`, or `.bin` + `.cue`) of the French CD or of the Windows SVGA CD. Everything is read from the image: nothing to copy, nothing written there;
-   - or a **copy of the game files** (a folder with `PURSUIT.PAK` and the other `.PAK` files, with the videos in its `cd/TIMEGATE` folder, as GOG installs them). For the French CD, copy the files of its `TIMEGATE` folder into a folder and its `.MUX` videos into `cd/TIMEGATE` inside it. For the Windows SVGA CD, copy its `KNIGHTS` and `ANIM2D` folders into one folder and choose `KNIGHTS`.
+   - or the folder with your **CD image** (`.iso`, or `.bin` + `.cue`) of the French CD, the Windows SVGA CD or the Brazilian Portuguese CD. Everything is read from the image: nothing to copy, nothing written there;
+   - or a **copy of the game files** (a folder with `PURSUIT.PAK` and the other `.PAK` files, with the videos in its `cd/TIMEGATE` folder, as GOG installs them). For the French CD, copy the files of its `TIMEGATE` folder into a folder and its `.MUX` videos into `cd/TIMEGATE` inside it. For the Windows SVGA CD, copy its `KNIGHTS` and `ANIM2D` folders into one folder and choose `KNIGHTS`. For the Brazilian Portuguese CD, copy its `FILES` and `TIMEGATE` folders into one folder and choose it.
    
    The Windows SVGA CD plays in its own language, with its own saves (in `Saves\Windows`).
 4. Press **Play**.
@@ -102,9 +102,9 @@ It is built for every Mac with macOS 11 or newer, Apple Silicon and Intel, from 
 
 ## Languages
 
-GOG sells *Time Gate* one language at a time: English, Spanish, German or Italian. The original French CD (*Time Gate : Le Secret du Templier*) is a slightly older version of the game. Any of them works as it is: choose its folder in the launcher.
+GOG sells *Time Gate* one language at a time: English, Spanish, German or Italian. The original French CD (*Time Gate : Le Secret du Templier*) is a slightly older version of the game, and the Brazilian CD is in Portuguese. Any of them works as it is: choose its folder in the launcher.
 
-**Other languages.** With one edition installed, you can play in another language you own by adding its files to a language folder: `UserData\TimeGate\Languages\<language>`, where `<language>` is `English`, `French`, `German`, `Italian` or `Spanish`. Put there the files of that edition that differ from yours (the rest is read from your installation, which is never changed):
+**Other languages.** With one edition installed, you can play in another language you own by adding its files to a language folder: `UserData\TimeGate\Languages\<language>`, where `<language>` is `English`, `French`, `German`, `Italian`, `Spanish` or `Portuguese`. Put there the files of that edition that differ from yours (the rest is read from your installation, which is never changed):
 
 - always `FRANCAIS.PAK` (the texts; it has this name in every language), `SAMPLES.PAK` (the voices) and `LISTLIFE.PAK` (the scripts, which call the voices and texts by number);
 - the other files of that edition that differ: `ITD_RESS.PAK` (the letters, with the accents of Spanish, Italian and French), `DEFINES.ITD`, `VARS.ITD`, `PRIORITY.ITD`, `TEST.WAV`, and the videos with voices (`cd/TIMEGATE/AN*.MUX`); the French CD also changes `LISTANIM.PAK`, `OBJETS.ITD`, `CAMSAL09.PAK`, `CAMSAL15.PAK`, `MK050800.PAK` and adds `LM*.GRD` files. Copying every `.PAK`, `.ITD` and `.MUX` file of the other edition also works.
@@ -202,7 +202,7 @@ Found a bug? Please open an [issue](https://github.com/nayo186/TimeGateClassicRe
 
 - what happened and what you were doing (where in the game, if you can);
 - on which system: **Windows**, **Linux** (and which distribution) or **macOS** (and your Mac's model);
-- your edition of the game (GOG and its language, the French CD or the Windows SVGA CD) and the language you play in.
+- your edition of the game (GOG and its language, the French CD, the Windows SVGA CD or the Brazilian Portuguese CD) and the language you play in.
 
 It helps a lot to attach these files: drag them into the issue's text box. Close the game first, so the logs are complete:
 

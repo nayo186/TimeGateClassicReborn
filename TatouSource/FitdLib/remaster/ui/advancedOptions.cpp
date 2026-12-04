@@ -109,7 +109,7 @@ static const ImVec4 kHeader = menu::color(menu::kHeader);
 static const ImVec2 kDesignLandscape(1200.0f, 900.0f);
 static const ImVec2 kDesignPortrait(560.0f, 900.0f);
 
-// Texts in the language of the game (launcher order: EN, ES, FR, IT, DE).
+// Texts in the language of the game (launcher order: EN, ES, FR, IT, DE, PT).
 // Time Gate: in the launcher's, the only language the player chooses there;
 // its texts' file is FRANCAIS.PAK whatever their language (the Spanish one
 // too), and F1 came out in French (BUGS.md G24)
@@ -117,9 +117,9 @@ static int textLanguage()
 {
 #ifdef CLASSIC_REBORN_EDITION_TIMEGATE
     static const int language = [] {
-        static const char* const codes[] = { "en", "es", "fr", "it", "de" };
+        static const char* const codes[] = { "en", "es", "fr", "it", "de", "pt" };
         const std::string code = launcherInterfaceLanguage();
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 6; i++)
             if (code == codes[i])
                 return i;
         return 0;

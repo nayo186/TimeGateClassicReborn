@@ -221,10 +221,23 @@ namespace
 
     bool readVideo(int number, Video& video, bool quiet)
     {
-        video.name = "cd/TIMEGATE/AN" + std::to_string(number) + ".MUX";
+        // In cd/TIMEGATE of the game folder (the French CD copied), or beside
+        // it, as the Brazilian CD copied as it came: the game in FILES, the
+        // videos in TIMEGATE next to it (BUGS.md G84)
         DataFile file;
-        if (!file.open(video.name.c_str()))
+        bool found = false;
+        for (const char* folder : { "cd/TIMEGATE/", "../TIMEGATE/" })
         {
+            video.name = std::string(folder) + "AN" + std::to_string(number) + ".MUX";
+            if (file.open(video.name.c_str()))
+            {
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+        {
+            video.name = "cd/TIMEGATE/AN" + std::to_string(number) + ".MUX";
             if (!quiet)
                 printf(MAIN_TAG "Time Gate video %s not found\n", video.name.c_str());
             return false;

@@ -2,6 +2,13 @@
 
 Time Gate: Classic Reborn shares its engine with [Alone in the Dark: Classic Reborn](https://github.com/nayo186/AloneInTheDarkClassicReborn), built on [FITD](https://github.com/yaz0r/FITD) by yaz0r. The history of the engine is in those repositories; this one starts with the first release of *Time Gate*. Each fix is explained, with its cause, in `docs/baseline/BUGS.md` (letter G).
 
+## v1.0.5 (2026-12-03)
+
+The Brazilian Portuguese CD is now supported, and the launcher and F1 can be in Portuguese.
+
+- **The Brazilian Portuguese CD**: choose the folder with its image (`.iso`, or `.bin` + `.cue`) and it plays from it, nothing to copy; its files copied as they came also work. Its language shows as **Português** in **Game language**, and the file check knows its files (G84)
+- **Menus in Portuguese**: choose **Português** in **Interface** at the top right of the launcher; F1 follows it (G84)
+
 ## v1.0.4 (2026-12-02)
 
 The editing panel of the on-screen controls no longer covers them.

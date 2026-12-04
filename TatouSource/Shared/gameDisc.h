@@ -28,9 +28,10 @@
 static const char* const kGameDiscFolder[3] = { "INDARK", "INDARK2", "INDARK3" };
 static const char* const kGameDiscMarker[3] = { "LISTBOD2.PAK", "MER.PAK", "AN1.PAK" };
 
-// Time Gate (game 3): its folder on the French CD and on the Windows SVGA CD
+// Time Gate (game 3): its folder on the French CD, on the Windows SVGA CD and
+// on the Brazilian CD (FILES, its videos in TIMEGATE; BUGS.md G84)
 static const int kTimeGateDisc = 3;
-static const char* const kTimeGateDiscFolders[2] = { "TIMEGATE", "KNIGHTS" };
+static const char* const kTimeGateDiscFolders[3] = { "TIMEGATE", "KNIGHTS", "FILES" };
 static const char* const kTimeGateDiscMarker = "PURSUIT.PAK";
 static const char* const kTimeGateWindowsDiscFolder = "KNIGHTS";
 static const char* const kTimeGateDiscVideos = "ANIM2D";   // the Windows CD's videos

@@ -103,11 +103,12 @@ bool selectTimeGateLanguagePack(const std::string& language)
         return false;
     }
     // Loose files, or the language's CD image as it came (BUGS.md G46)
-    if (!pathExists(matchFileCase(folder + "FRANCAIS.PAK")) && openTimeGateLanguageImage(fs::u8path(folder), s_image))
+    const char* inImage = kTimeGateImageFolder;
+    if (!pathExists(matchFileCase(folder + "FRANCAIS.PAK")) && openTimeGateLanguageImage(fs::u8path(folder), s_image, &inImage))
     {
         s_folder = folder;
         s_hasImage = true;
-        s_imageFolder = kTimeGateImageFolder;
+        s_imageFolder = inImage;
         printf(MAIN_OK "Language CD image: %s (%d files)\n", s_image.path().string().c_str(), s_image.fileCount());
         return true;
     }
@@ -177,7 +178,9 @@ static bool discPlace(const char* name, std::string& folder, std::string& file, 
     bool isVideo = false;
     if (const char* inFolder = imageVideoName(name))
     {
+        // In TIMEGATE, also on the Brazilian CD (its game in FILES, BUGS.md G84)
         file = inFolder;
+        folder = kTimeGateImageFolder;
         isVideo = true;
     }
     else
@@ -275,7 +278,8 @@ bool DataFile::open(const char* name)
         // A video of the image: read for this time only (they are big and
         // each plays once; kept, they would fill the phone's memory)
         const char* video = s_hasImage ? imageVideoName(name) : nullptr;
-        if (video && s_image.hasFile(s_imageFolder, video) && s_image.readFile(s_imageFolder, video, m_own))
+        // The videos are in TIMEGATE, also on the Brazilian CD (its game in FILES)
+        if (video && s_image.hasFile(kTimeGateImageFolder, video) && s_image.readFile(kTimeGateImageFolder, video, m_own))
         {
             m_memory = &m_own;
             return true;
