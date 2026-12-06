@@ -2,6 +2,22 @@
 
 Time Gate: Classic Reborn shares its engine with [Alone in the Dark: Classic Reborn](https://github.com/nayo186/AloneInTheDarkClassicReborn), built on [FITD](https://github.com/yaz0r/FITD) by yaz0r. The history of the engine is in those repositories; this one starts with the first release of *Time Gate*. Each fix is explained, with its cause, in `docs/baseline/BUGS.md` (letter G).
 
+## v1.0.6 (2026-12-06)
+
+Fixes reported by players: the English Windows SVGA CD, music through your own MIDI synthesizer, a quiet menu and faster camera changes.
+
+**New**
+
+- **Your own MIDI synthesizer (Windows)**: the **Sound** coin also offers **Windows MIDI**, which sends the music to Windows' MIDI output, as the original did: its built-in synthesizer, or one you installed (VirtualMIDISynth, a sound card, an external module). The music volume still applies (G87)
+
+**Fixed**
+
+- The English Windows SVGA CD is now a known edition: no warning about unknown files, and its language shows as English (G85)
+- Opening the menu with Esc while a text of the game was shown (the museum's name at the start) left the text over the menu (G86)
+- The music kept playing in the Esc menu, and over the intro played from its coin; now it waits, as in the original, and goes on when the menu closes (G88)
+- With the new font, the Portuguese "ã", "õ", "Ã" and "Á" were drawn in another shape (G89)
+- Windows SVGA CD: changing camera could take up to 2 seconds, waiting for its 640x400 masks; they are now read ahead. The improved backgrounds of every edition also load a little faster (G90)
+
 ## v1.0.5 (2026-12-03)
 
 The Brazilian Portuguese CD is now supported, and the launcher and F1 can be in Portuguese.

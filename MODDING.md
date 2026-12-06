@@ -97,7 +97,7 @@ The videos with voices are in the language of your game, so the exported sound i
 
 ## Music
 
-*Time Gate*'s music is MIDI, played with a General MIDI soundfont (`.sf2`). Put any soundfont in `UserData\TimeGate\SoundFonts` and choose it in the game's menu (**Esc**, the **Sound** coin): see [Music](README.md#music) in the README.
+*Time Gate*'s music is MIDI, played with a General MIDI soundfont (`.sf2`). Put any soundfont in `UserData\TimeGate\SoundFonts` and choose it in the game's menu (**Esc**, the **Sound** coin): see [Music](README.md#music) in the README. On Windows the same list also offers **Windows MIDI**, which sends the music to the system's MIDI synthesizer.
 
 ## Languages
 

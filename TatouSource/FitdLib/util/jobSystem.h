@@ -161,6 +161,10 @@ private:
     std::vector<std::thread> m_ioThreads;
     std::vector<std::thread> m_workerThreads;
     std::condition_variable m_jobAvailable;
+    // Jobs queued and not yet taken: a thread only sleeps with none, so a job
+    // queued while it was about to wait is not left there for 100 ms
+    // (BUGS.md G90)
+    std::atomic<int> m_pendingJobs{0};
 
     // Job completion tracking
     mutable std::mutex m_jobsMutex;

@@ -41,7 +41,7 @@ The engine comes from FITD, which reverse engineered the DOS engine of *Alone in
 - **The Windows SVGA CD**: its videos, its 640x400 backgrounds, masks and animations, and its menu.
 - **Screen options**: resolution, aspect ratio, integer scaling, fullscreen, frame limit, VSync, graphics engine, and optional effects (edge smoothing, bloom, film grain, scanlines, ambient occlusion, sharper text) (see [Options](#options)).
 - **Custom backgrounds**: export every background, full-screen picture, mask and video of the game, enlarge or repaint them, and the game uses yours (see [Modding](#modding)).
-- **Music**: the game's MIDI music played with a General MIDI soundfont; the one that comes with the game, or any other you add (see [Music](#music)).
+- **Music**: the game's MIDI music played with a General MIDI soundfont; the one that comes with the game, or any other you add, or, on Windows, with your own MIDI synthesizer (see [Music](#music)).
 - **Controls**: keyboard and game controller (Xbox, PlayStation, Nintendo Switch Pro and most other USB or Bluetooth controllers), every action can be changed, with a picture of the controller.
 - **Separate volumes** for music and for voices and effects.
 - **Saves** in the format of the GOG edition: saves made in the GOG game load here, and the other way round.
@@ -123,6 +123,8 @@ The language of the menus (launcher and F1) is chosen apart, with **Interface** 
 - **FluidR3_GM** by Frank Wen (included in many Linux distributions as `fluid-soundfont-gm`)
 
 Then open the menu with **Esc**, choose the **Sound** coin and pick it from the list: the music changes at once, and the choice is kept.
+
+**Your own MIDI synthesizer (Windows).** As in 1996, the music can also go to Windows' MIDI output: choose **Windows MIDI** in the same list. It plays through the device Windows uses for MIDI: its built-in Microsoft GS Wavetable Synth, or a synthesizer you installed (VirtualMIDISynth, a sound card, an external module). The music volume of the options still applies.
 
 ## Controls
 

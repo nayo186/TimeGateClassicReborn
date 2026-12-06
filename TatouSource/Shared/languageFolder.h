@@ -194,6 +194,7 @@ inline std::string timeGateLanguageOfSize(uintmax_t size)
     static const struct { uintmax_t size; const char* language; } editions[] = {
         { 7278, "ENGLISH" }, { 7644, "ESPAGNOL" }, { 8328, "DEUTSCH" }, { 7548, "ITALIANO" }, { 7890, "FRANCAIS" },
         { 8499, "ESPAGNOL" },   // the Spanish Windows edition (timeGateWindowsEdition)
+        { 8522, "ENGLISH" },    // the English Windows edition (BUGS.md G85)
         { 7359, "PORTUGUES" },  // the Brazilian CD (BUGS.md G84)
     };
     for (const auto& edition : editions)

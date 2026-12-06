@@ -1167,6 +1167,16 @@ static const KnownGameFile kKnownTimeGatePt[] = {
     { "VARS.ITD", 534, 0xD2CC538A },
 };
 
+// Time Gate: Knight's Chase, the Windows "SVGA" edition in English (BUGS.md
+// G85): the files that are not the Spanish one's (kKnownTimeGateWindows):
+// its texts, its voices, the letters of its 640 version and its 640 program
+static const KnownGameFile kKnownTimeGateWindowsEn[] = {
+    { "FRANCAIS.PAK", 8522, 0x44BEC291 },
+    { "ITD_RESS.PAK", 4459493, 0x4AA54437 },
+    { "KNIGHTS.EXE", 639735, 0x139E8657 },
+    { "SAMPLES.PAK", 5262414, 0xF1B33A5F },
+};
+
 // Time Gate: Knight's Chase, the Windows "SVGA" edition (Spanish CD, 1996;
 // BUGS.md G72-G77): the files of its KNIGHTS folder, its ITD_RESS.PAK and
 // LISTHYB.PAK of 320 and of 640 (KNIGHTS\320 and \640 on the CD; the installer
@@ -1309,6 +1319,7 @@ inline const std::vector<KnownEdition>& knownEditions()
         EDITION(kKnownAitd1), EDITION(kKnownJack), EDITION(kKnownAitd2), EDITION(kKnownAitd2Gog),
         EDITION(kKnownAitd3), EDITION(kKnownAitd3es), EDITION(kKnownTimeGate), EDITION(kKnownTimeGateEs), EDITION(kKnownTimeGateDe), EDITION(kKnownTimeGateIt),
         EDITION(kKnownTimeGateFr), EDITION(kKnownTimeGateWindows), EDITION(kKnownTimeGatePt),
+        EDITION(kKnownTimeGateWindowsEn),
     };
 #undef EDITION
     return editions;

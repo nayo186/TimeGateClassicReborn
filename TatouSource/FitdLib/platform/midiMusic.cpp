@@ -8,7 +8,11 @@
 // General MIDI soundfont next to the program (TimGM6mb.sf2, GPL v2), or one
 // the player put in SoundFonts (audio.soundFont, chosen with the sound coin),
 // as one more source of the music group (osystemAL_playMusicSource): its
-// volume is the music volume of F1 and the launcher.
+// volume is the music volume of F1 and the launcher. On Windows the songs can
+// also go to Windows' own MIDI output (kSystemMidiName, issue #4, BUGS.md
+// G87), where the player's own synthesizer plays them (VirtualMidiSynth...):
+// the stream then only keeps the time of the song, silent, and sends each
+// message to it; the music volume goes as each channel's volume.
 ///////////////////////////////////////////////////////////////////////////////
 
 #include "soloud.h"
@@ -18,8 +22,14 @@
 #include "consoleLog.h"
 #include "settings.h"
 #include "userFolder.h"
+#include "audioVolume.h"
 
 #include <SDL3/SDL.h>
+#include <cmath>
+#ifdef _WIN32
+#include <windows.h>
+#include <mmsystem.h>
+#endif
 
 #include <algorithm>
 #include <filesystem>
@@ -47,19 +57,116 @@ static double s_songTime = 0.0;              // milliseconds since it started
 static bool s_loop = false;
 static bool s_playing = false;
 
+// Windows' MIDI output, while the music goes there (else null), the volume
+// each channel of the song asked for (controller 7) and the music volume
+// last applied to them
+#ifdef _WIN32
+static HMIDIOUT s_midiOut = nullptr;
+#endif
+static int s_channelVolume[16];
+static float s_sentGain = -1.0f;
+
+static bool systemMidi()
+{
+#ifdef _WIN32
+    return s_midiOut != nullptr;
+#else
+    return false;
+#endif
+}
+
+static void sendMidi(int status, int data1, int data2)
+{
+#ifdef _WIN32
+    if (s_midiOut)
+        midiOutShortMsg(s_midiOut, (DWORD)(status | (data1 << 8) | (data2 << 16)));
+#endif
+}
+
+// A channel's volume with the music volume: MIDI volume is heard as its square
+// (General MIDI), so the gain goes in as its square root
+static void sendChannelVolume(int channel)
+{
+    const float gain = audioVolumeGain(g_settings.audio.musicVolume);
+    const int value = (int)lroundf(s_channelVolume[channel] * sqrtf(gain));
+    sendMidi(0xB0 | channel, 7, (std::max)(0, (std::min)(127, value)));
+}
+
+// No note left sounding on the MIDI output
+static void silenceSystemMidi()
+{
+    for (int channel = 0; channel < 16; channel++)
+        sendMidi(0xB0 | channel, 123, 0);
+}
+
 // Puts every channel back as at the start of a song: no notes, the default
 // instrument, drums on channel 10
 static void resetChannels()
 {
+    if (systemMidi())
+    {
+        for (int channel = 0; channel < 16; channel++)
+        {
+            sendMidi(0xB0 | channel, 123, 0);   // all notes off
+            sendMidi(0xB0 | channel, 121, 0);   // controllers as at the start
+            sendMidi(0xC0 | channel, 0, 0);
+            s_channelVolume[channel] = 100;     // General MIDI's starting volume
+            sendChannelVolume(channel);
+        }
+        s_sentGain = audioVolumeGain(g_settings.audio.musicVolume);
+        return;
+    }
+    if (!s_synth)
+        return;
     tsf_reset(s_synth);
     for (int channel = 0; channel < 16; channel++)
         tsf_channel_set_presetnumber(s_synth, channel, 0, channel == 9);
+}
+
+// The same message, sent to Windows' MIDI output
+static void sendMessage(const tml_message& message, bool notes)
+{
+    switch (message.type)
+    {
+    case TML_PROGRAM_CHANGE:
+        sendMidi(0xC0 | message.channel, message.program, 0);
+        break;
+    case TML_NOTE_ON:
+        if (notes)
+            sendMidi(0x90 | message.channel, message.key, message.velocity);
+        break;
+    case TML_NOTE_OFF:
+        if (notes)
+            sendMidi(0x80 | message.channel, message.key, 0);
+        break;
+    case TML_PITCH_BEND:
+        sendMidi(0xE0 | message.channel, message.pitch_bend & 0x7F, (message.pitch_bend >> 7) & 0x7F);
+        break;
+    case TML_CONTROL_CHANGE:
+        if (message.control == 7)
+        {
+            s_channelVolume[message.channel] = message.control_value;
+            sendChannelVolume(message.channel);
+        }
+        else
+            sendMidi(0xB0 | message.channel, message.control, message.control_value);
+        break;
+    default:
+        break;
+    }
 }
 
 // Plays one message of the song; without its notes, only what it changes
 // in the channels (instrument, controls, pitch)
 static void playMessage(const tml_message& message, bool notes)
 {
+    if (systemMidi())
+    {
+        sendMessage(message, notes);
+        return;
+    }
+    if (!s_synth)
+        return;
     switch (message.type)
     {
     case TML_PROGRAM_CHANGE:
@@ -99,7 +206,15 @@ public:
         m_interleaved.assign(samplesToRead * 2, 0.0f);
         {
             std::lock_guard<std::mutex> lock(s_songMutex);
-            if (s_synth && s_playing)
+            const bool system = systemMidi();
+            // The music volume changed: the channels' volumes again
+            if (system && s_sentGain != audioVolumeGain(g_settings.audio.musicVolume))
+            {
+                s_sentGain = audioVolumeGain(g_settings.audio.musicVolume);
+                for (int channel = 0; channel < 16; channel++)
+                    sendChannelVolume(channel);
+            }
+            if ((s_synth || system) && s_playing)
             {
                 const double sampleMs = 1000.0 / mBaseSamplerate;
                 for (unsigned int done = 0; done < samplesToRead;)
@@ -107,7 +222,8 @@ public:
                     const unsigned int block = (std::min)((unsigned int)TSF_RENDER_EFFECTSAMPLEBLOCK, samplesToRead - done);
                     s_songTime += block * sampleMs;
                     playMessagesDue();
-                    tsf_render_float(s_synth, &m_interleaved[done * 2], (int)block, 0);
+                    if (!system)
+                        tsf_render_float(s_synth, &m_interleaved[done * 2], (int)block, 0);
                     done += block;
                     // The end: once more from the start, or silence
                     if (!s_nextMessage)
@@ -118,7 +234,7 @@ public:
                             s_nextMessage = s_song;
                             s_songTime = 0.0;
                         }
-                        else if (!tsf_active_voice_count(s_synth))
+                        else if (system || !tsf_active_voice_count(s_synth))
                         {
                             s_playing = false;
                         }
@@ -202,11 +318,14 @@ static tsf* loadSoundFont(const char* name)
 
 // Puts `synth` in place of the one playing (and starts the stream the first
 // time): the song goes on where it was, its channels as the song left them
+static void closeSystemMidi();
+
 static void useSynth(tsf* synth)
 {
     tsf* old;
     {
         std::lock_guard<std::mutex> lock(s_songMutex);
+        closeSystemMidi();
         old = s_synth;
         s_synth = synth;
         resetChannels();
@@ -222,16 +341,83 @@ static void useSynth(tsf* synth)
     }
 }
 
+// Windows' MIDI output (its default device, the MIDI mapper) in place of the
+// synthesizer, its channels as the song left them; false if Windows has none.
+// Called with s_songMutex held
+static void closeSystemMidi()
+{
+#ifdef _WIN32
+    if (!s_midiOut)
+        return;
+    silenceSystemMidi();
+    midiOutReset(s_midiOut);
+    midiOutClose(s_midiOut);
+    s_midiOut = nullptr;
+#endif
+}
+
+static bool useSystemMidi()
+{
+#ifdef _WIN32
+    HMIDIOUT out = nullptr;
+    const MMRESULT result = midiOutOpen(&out, MIDI_MAPPER, 0, 0, CALLBACK_NULL);
+    if (result != MMSYSERR_NOERROR)
+    {
+        printf(MUSIC_WARN "Windows MIDI output could not be opened (error %u)" CON_RESET "\n", (unsigned)result);
+        return false;
+    }
+    tsf* old;
+    {
+        std::lock_guard<std::mutex> lock(s_songMutex);
+        closeSystemMidi();
+        s_midiOut = out;
+        old = s_synth;
+        s_synth = nullptr;
+        resetChannels();
+        for (const tml_message* message = s_song; message && message != s_nextMessage; message = message->next)
+            playMessage(*message, false);
+    }
+    if (old)
+        tsf_close(old);
+    if (!s_source)
+    {
+        s_source = new MidiSource();
+        s_handle = osystemAL_playMusicSource(*s_source);
+    }
+    printf(MUSIC_OK "MIDI music to Windows' MIDI output\n");
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool osystem_hasSystemMidi()
+{
+#ifdef _WIN32
+    return midiOutGetNumDevs() > 0;
+#else
+    return false;
+#endif
+}
+
+void osystem_silenceSystemMidi()
+{
+    std::lock_guard<std::mutex> lock(s_songMutex);
+    silenceSystemMidi();
+}
+
 // The synthesizer and its stream, made the first time a song plays: with
 // the player's soundfont, or the one that comes with the program if it
 // cannot be read
 static bool startSynth()
 {
-    if (s_synth)
+    if (s_synth || systemMidi())
         return true;
     if (!gSoloud)
         return false;
-    tsf* synth = loadSoundFont(g_settings.audio.soundFont);
+    if (strcmp(g_settings.audio.soundFont, kSystemMidiName) == 0 && useSystemMidi())
+        return true;
+    tsf* synth = strcmp(g_settings.audio.soundFont, kSystemMidiName) == 0 ? nullptr : loadSoundFont(g_settings.audio.soundFont);
     if (!synth && g_settings.audio.soundFont[0])
         synth = loadSoundFont("");
     if (!synth)
@@ -271,6 +457,8 @@ bool osystem_setSoundFont(const char* name)
 {
     if (!gSoloud)
         return false;
+    if (strcmp(name, kSystemMidiName) == 0)
+        return useSystemMidi();
     tsf* synth = loadSoundFont(name);
     if (!synth)
         return false;
@@ -314,6 +502,7 @@ void osystem_stopMidiMusic()
         s_playing = false;
         if (s_synth)
             tsf_note_off_all(s_synth);
+        silenceSystemMidi();
     }
     tml_free(old);
 }
@@ -337,6 +526,7 @@ void osystemAL_midiStop()
     s_song = nullptr;
     s_nextMessage = nullptr;
     s_playing = false;
+    closeSystemMidi();
     if (s_synth)
         tsf_close(s_synth);
     s_synth = nullptr;

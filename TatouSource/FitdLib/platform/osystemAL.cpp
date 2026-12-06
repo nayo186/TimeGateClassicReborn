@@ -594,6 +594,24 @@ bool osystem_isVoicePlaying()
     return gSoloud && s_voice && gSoloud->isValidVoiceHandle(s_voiceHandle);
 }
 
+static bool s_musicPausedForMenu = false;
+
+void osystem_pauseMusic(bool pause)
+{
+    s_musicPausedForMenu = pause;
+    if (!gSoloud || !s_musicBus)
+        return;
+    gSoloud->setPause(s_musicBusHandle, pause);
+    // Windows' MIDI output plays apart from the mixer: its notes stop here
+    if (pause)
+        osystem_silenceSystemMidi();
+}
+
+bool osystem_isMusicPaused()
+{
+    return s_musicPausedForMenu;
+}
+
 void osystem_pauseVoice(bool pause)
 {
     if (gSoloud && s_voice)
@@ -626,6 +644,8 @@ void osystem_pauseSoundsForVideo()
     }
     if (s_musicBus)
         gSoloud->setPause(s_musicBusHandle, true);
+    // Windows' MIDI output plays apart from the mixer: its notes stop here
+    osystem_silenceSystemMidi();
 }
 
 void osystem_resumeSoundsAfterVideo()
@@ -635,7 +655,7 @@ void osystem_resumeSoundsAfterVideo()
     for (const ActiveSfx& sfx : g_activeSfx)
         if (sfx.looping)
             gSoloud->setPause(sfx.handle, false);
-    if (s_musicBus)
+    if (s_musicBus && !s_musicPausedForMenu)
         gSoloud->setPause(s_musicBusHandle, false);
 }
 

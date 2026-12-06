@@ -217,6 +217,11 @@ namespace
         std::vector<u8> sealData = loadResource(kMenuPicture);
         if (sealData.size() < 64000 + 768)
             return inGame ? -1 : kQuit;
+        // The game's texts live in their own layer, drawn again with each of
+        // its frames: opened with Esc while one was shown (the museum's name
+        // at the start), it stayed over the menu. The original shows none
+        // (issue #5, BUGS.md G86); back in the game, the scene draws it again
+        uiLayer.fill(0);
         palette_t palette;
         copyPalette(sealData.data() + 64000, palette);
         // A picture of the player for it (customBackgrounds.cpp)
@@ -1106,7 +1111,8 @@ namespace
     // sound always goes out through the computer, so here, over the same
     // stone, it chooses the instruments of the music: the General MIDI
     // soundfont that comes with the program or one the player put in
-    // SoundFonts (platform/midiMusic.cpp). Up and down move, Enter, the
+    // SoundFonts (platform/midiMusic.cpp), or, on Windows, Windows' own MIDI
+    // output, for the player's synthesizer (issue #4, BUGS.md G87). Up and down move, Enter, the
     // action button or a click play the music with it (heard at once), Esc
     // leaves. If no music plays, a song plays while the screen is open.
     // The title is the game's own text "Sound options", in its language
@@ -1120,6 +1126,7 @@ namespace
     const int kVisibleRows = 9;
     const int kHintY = 171;
     const char* const kBuiltInSoundFont = "TimGM6mb";
+    const char* const kSystemMidiLabel = "Windows MIDI";
     const char* const kSoundFontsHint = "SoundFonts   .sf2";
 
     // A soundfont's name as the game's font can write it: without .sf2, its
@@ -1163,9 +1170,13 @@ namespace
         const u8 textColour = nearestColour(palette, 205, 205, 205);
         const u8 hintColour = nearestColour(palette, 130, 130, 130);
 
-        // Row 0 is the one that comes with the program, then the player's
-        const int count = 1 + osystem_listSoundFonts();
-        auto fileOf = [](int row) { return row == 0 ? "" : osystem_soundFontName(row - 1); };
+        // Row 0 is the one that comes with the program, then Windows' MIDI
+        // output (only there), then the player's
+        const int system = osystem_hasSystemMidi() ? 1 : 0;
+        const int count = 1 + system + osystem_listSoundFonts();
+        auto fileOf = [system](int row) {
+            return row == 0 ? "" : (system && row == 1) ? kSystemMidiName : osystem_soundFontName(row - 1 - system);
+        };
         int used = 0;
         for (int row = 1; row < count; row++)
             if (strcmp(fileOf(row), g_settings.audio.soundFont) == 0)
@@ -1173,6 +1184,9 @@ namespace
         int selected = used;
         int first = 0;   // the first row shown
 
+        // Heard here even from the Esc menu, where the music waits (G88)
+        const bool musicWaited = osystem_isMusicPaused();
+        osystem_pauseMusic(false);
         const bool preview = !osystem_isMidiMusicPlaying();
         const s16 musicBefore = currentMusic;
         if (preview)
@@ -1203,6 +1217,7 @@ namespace
                     fillBox(screen, kPanelLeft + 6, y - 1, kPanelRight - 6, y + kRowHeight - 3, barColour);
                 SetFont(PtrFont, row == used ? usedColour : textColour);
                 const std::string label = row == 0 ? std::string(kBuiltInSoundFont)
+                    : (system && row == 1) ? std::string(kSystemMidiLabel)
                     : soundFontLabel(fileOf(row), kPanelRight - kPanelLeft - 24);
                 PrintFont(160 - ExtGetSizeFont((u8*)label.c_str()) / 2, y, (char*)logicalScreen, (u8*)label.c_str());
             }
@@ -1279,6 +1294,7 @@ namespace
             stopMusic();
             currentMusic = musicBefore;
         }
+        osystem_pauseMusic(musicWaited);
         printf(MAIN_OK "Time Gate soundfont: %s\n", used == 0 ? kBuiltInSoundFont : g_settings.audio.soundFont);
     }
 }
@@ -1294,6 +1310,9 @@ void timeGatePauseMenu()
     // save loaded, a new game or quitting end it (it went on over the save
     // loaded, BUGS.md G60)
     timeGatePauseSounds(true);
+    // The music too: the original's menu is silent, and the intro played from
+    // it had the music over its sound (issue #8, BUGS.md G88)
+    osystem_pauseMusic(true);
 
     bool loaded = false;
     bool done = false;
@@ -1353,6 +1372,7 @@ void timeGatePauseMenu()
         timeGateStopSounds();
     else
         timeGatePauseSounds(false);
+    osystem_pauseMusic(false);
     osystem_unfreezeSceneForMenu();
     RestoreTimerAnim();
     FlagInitView = 2;

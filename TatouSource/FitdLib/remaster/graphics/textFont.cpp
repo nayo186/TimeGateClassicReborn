@@ -262,11 +262,44 @@ void footprint(const GameFont& f, int x, int y, const u8* s, std::vector<int>& o
     }
 }
 
+// Time Gate's Brazilian CD writes its texts in DOS's Portuguese code page
+// (850): "ã" is 0xC6, a line of a frame in the English one (437), which the
+// modern font has not, so it was drawn with the game's smaller shape (issue
+// #6, BUGS.md G89). Its letters from 0xB0 on, where 437 has only frames and
+// Greek, never in a text of the other languages; `capital` tells the capitals
+struct Cp850Letter
+{
+    u8 code;
+    u16 unicode;
+    bool capital;
+};
+const Cp850Letter kCp850Letters[] = {
+    { 0xB5, 0x00C1, true },  { 0xB6, 0x00C2, true },  { 0xB7, 0x00C0, true },
+    { 0xC6, 0x00E3, false }, { 0xC7, 0x00C3, true },
+    { 0xD2, 0x00CA, true },  { 0xD3, 0x00CB, true },  { 0xD4, 0x00C8, true },
+    { 0xD6, 0x00CD, true },  { 0xD7, 0x00CE, true },  { 0xD8, 0x00CF, true },  { 0xDE, 0x00CC, true },
+    { 0xE0, 0x00D3, true },  { 0xE2, 0x00D4, true },  { 0xE3, 0x00D2, true },
+    { 0xE4, 0x00F5, false }, { 0xE5, 0x00D5, true },
+    { 0xE9, 0x00DA, true },  { 0xEA, 0x00DB, true },  { 0xEB, 0x00D9, true },
+};
+
+const Cp850Letter* timeGateCp850(u8 c)
+{
+    if (g_gameId != TIMEGATE)
+        return nullptr;
+    for (const Cp850Letter& letter : kCp850Letters)
+        if (letter.code == c)
+            return &letter;
+    return nullptr;
+}
+
 int unicodeOf(u8 c)
 {
     // Alone 1 writes its copyright with the code of DOS's "⌐" (© Infogrames 1992)
     if (c == 0xA9)
         return 0x00A9;
+    if (const Cp850Letter* letter = timeGateCp850(c))
+        return letter->unicode;
     return cp437ToUnicode(c);
 }
 
@@ -275,6 +308,8 @@ bool isCapital(u8 c)
 {
     if (c >= 'A' && c <= 'Z')
         return true;
+    if (const Cp850Letter* letter = timeGateCp850(c))
+        return letter->capital;
     switch (c)
     {
     case 0x80: case 0x8E: case 0x8F: case 0x90: case 0x92: case 0x99: case 0x9A: case 0xA5:

@@ -112,6 +112,7 @@ void JobSystem::shutdown()
     {
         std::lock_guard<std::mutex> lock(queue.mutex);
         queue.jobs.clear();
+        m_pendingJobs = 0;
     }
 
     m_ioThreads.clear();
@@ -134,7 +135,7 @@ void JobSystem::workerThreadMain(int threadType)
             // No job available, wait for notification
             std::unique_lock<std::mutex> lock(m_jobQueues[0].mutex);
             m_jobAvailable.wait_for(lock, std::chrono::milliseconds(100),
-                [this] { return !m_running; });
+                [this] { return !m_running || m_pendingJobs > 0; });
             continue;
         }
 
@@ -183,8 +184,14 @@ void JobSystem::enqueueJob(const Job& job)
         std::lock_guard<std::mutex> lock(m_jobQueues[queueIndex].mutex);
         m_jobQueues[queueIndex].jobs.push_back(job);
     }
+    m_pendingJobs++;
 
-    // Notify a waiting thread
+    // Notify a waiting thread. Through the mutex the threads wait with: one
+    // that found no job and is about to wait either sees the count or gets
+    // this call (it was lost before, BUGS.md G90)
+    {
+        std::lock_guard<std::mutex> lock(m_jobQueues[0].mutex);
+    }
     m_jobAvailable.notify_one();
 }
 
@@ -198,6 +205,7 @@ bool JobSystem::dequeueJob(Job& outJob, int threadType)
         {
             outJob = m_jobQueues[queueIndex].jobs.front();
             m_jobQueues[queueIndex].jobs.pop_front();
+            m_pendingJobs--;
             return true;
         }
     }

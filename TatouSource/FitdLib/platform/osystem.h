@@ -97,6 +97,11 @@
 	void osystem_pauseSoundsForVideo();
 	// After it: the looping effects and the music go on where they were
 	void osystem_resumeSoundsAfterVideo();
+	// Time Gate's Esc menu: the music waits paused while it is open, also
+	// through the intro played from it (BUGS.md G88)
+	void osystem_pauseMusic(bool pause);
+	// True while the music waits for that menu
+	bool osystem_isMusicPaused();
 	// Time Gate's channel of chained sounds (its voices): plays a WAV in the
 	// voices and effects volume, stopping the one before
 	void osystem_playVoice(char* samplePtr, int size);
@@ -210,6 +215,13 @@
 	// that comes with the program if empty, the song going on where it was;
 	// false if it cannot be read (the music keeps the one it had)
 	bool osystem_setSoundFont(const char* name);
+	// The name that stands for Windows' own MIDI output in place of a
+	// soundfont (audio.soundFont, osystem_setSoundFont; BUGS.md G87)
+	static const char* const kSystemMidiName = ":system";
+	// True if Windows has a MIDI output for the music (never elsewhere)
+	bool osystem_hasSystemMidi();
+	// No note left sounding on Windows' MIDI output (the music paused)
+	void osystem_silenceSystemMidi();
 
 	// Scene preview capture for pause menu
 	void osystem_updateSceneSnapshot();

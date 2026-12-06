@@ -735,6 +735,23 @@ static void loadMask(CameraMask& mask)
 // (osystem_createMask), and each one finds its pixels ready or on their way
 static void prefetchCameraMasks(const char* pakName, int index)
 {
+    // Time Gate's Windows edition: its 640 masks of the camera, where the
+    // player has none. Asked for one by one as the game created them, each
+    // waited its turn behind the pictures of the other cameras: up to about
+    // 100 ms a mask, 2 seconds at a camera with many (issue #7, BUGS.md G90)
+    const std::string editionPak = editionPictures() ? editionCameraPak(pakName) : std::string();
+    TimeGateCameraEntries pieces;
+    if (!editionPak.empty() && timeGateCameraEntries(editionPak.c_str(), index, pieces))
+        for (int entry = 0; entry < pieces.masks; entry++)
+        {
+            const int roomId = entry / 10, maskId = entry % 10;
+            if (customMaskFile(maskName(pakName, index, roomId, maskId)).found)
+                continue;
+            const CustomFile file = editionMaskFile(pakName, index, roomId, maskId);
+            if (file.found)
+                requestDecode(file, 1);
+        }
+
     if (!g_settings.graphics.customBackgrounds)
         return;
     char prefix[64];
