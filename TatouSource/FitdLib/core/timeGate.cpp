@@ -16,6 +16,7 @@
 ///////////////////////////////////////////////////////////////////////////////
 
 #include "common.h"
+#include <cmath>
 #include "coreHooks.h"
 #include "timeGateWindows.h"
 #include "consoleLog.h"
@@ -211,6 +212,32 @@ namespace
             osystem_playSample((char*)sound.data(), (int)sound.size());   // the mixer keeps a copy
     }
 
+    // Esc in the game: the menu appears at once after the picture shrinks
+    // away, as in the original (issue #5, BUGS.md G92); otherwise it fades in
+    bool s_coinMenuAtOnce = false;
+
+    // The picture of the game shrinks towards the centre of the screen, half
+    // its size every 2 ticks, until it is gone, as the original does when Esc
+    // opens its menu (a video of DOSBox in issue #5, BUGS.md G92)
+    void shrinkSceneAway()
+    {
+        uiLayer.fill(0);   // the game's texts go with the picture
+        const int kTicksPerHalf = 2, kHalves = 7;
+        int ticks = 0;
+        while (ticks < kTicksPerHalf * kHalves)
+        {
+            osystem_drawFrozenSceneShrunk(std::ldexp(1.0f, -(1 + ticks / kTicksPerHalf)));
+            process_events();
+            ticks += ticksThisFrame;
+        }
+        // A moment of black before the menu
+        for (ticks = 0; ticks < 6; ticks += ticksThisFrame)
+        {
+            osystem_drawFrozenSceneShrunk(0.0f);
+            process_events();
+        }
+    }
+
     // The menu until a coin is chosen: its number; -1 for Esc during the game
     int coinMenu(bool inGame)
     {
@@ -325,7 +352,9 @@ namespace
             osystem_flip(NULL);
             if (firstFrame)
             {
-                FadeInPhys(16, 0);
+                if (!s_coinMenuAtOnce)
+                    FadeInPhys(16, 0);
+                s_coinMenuAtOnce = false;
                 firstFrame = false;
             }
 
@@ -588,6 +617,16 @@ namespace
     }
 
     // The game, new or loaded, until it ends or a coin stops it
+    // The game is over (dead, or a new game or quitting asked): its music and
+    // sounds end, as in the original, whose menu is silent after a game over
+    // (they played on over it: issue #9, BUGS.md G91)
+    void stopGameSounds()
+    {
+        timeGateStopSounds();
+        osystem_stopSample();
+        stopMusic();
+    }
+
     void play(bool newGame)
     {
         timeGateStopSounds();
@@ -1310,9 +1349,12 @@ void timeGatePauseMenu()
     // save loaded, a new game or quitting end it (it went on over the save
     // loaded, BUGS.md G60)
     timeGatePauseSounds(true);
-    // The music too: the original's menu is silent, and the intro played from
-    // it had the music over its sound (issue #8, BUGS.md G88)
-    osystem_pauseMusic(true);
+    // The music and the game's sounds too: the original's menu is silent, and
+    // the intro played from it had the music over its sound (issue #8,
+    // BUGS.md G88); the ambient loops played on (issue #5, G91)
+    osystem_pauseSoundsForMenu(true);
+    shrinkSceneAway();
+    s_coinMenuAtOnce = true;
 
     bool loaded = false;
     bool done = false;
@@ -1372,7 +1414,7 @@ void timeGatePauseMenu()
         timeGateStopSounds();
     else
         timeGatePauseSounds(false);
-    osystem_pauseMusic(false);
+    osystem_pauseSoundsForMenu(false);
     osystem_unfreezeSceneForMenu();
     RestoreTimerAnim();
     FlagInitView = 2;
@@ -1399,9 +1441,13 @@ void startTimeGate()
         {
             FadeOutPhys(16, 0);
             play(true);
+            stopGameSounds();
         }
         else if (coin == kLoad && saveScreen(false))
+        {
             play(false);
+            stopGameSounds();
+        }
         else if (coin == kVolume)
             volumeScreen();
         else if (coin == kIntro)

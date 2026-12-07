@@ -233,6 +233,13 @@ bool osystem_takeFrozenSceneDrawn()
 
 void osystem_drawFrozenSceneBackground()
 {
+    osystem_drawFrozenSceneShrunk(1.0f);
+}
+
+// The frozen scene at `scale` of its size around the centre, its colours
+// times `brightness` (0: a black rectangle)
+static void drawFrozenQuad(float scale, float brightness)
+{
     if (backgroundMode != backgroundModeEnum_2D)
         return;
 
@@ -266,28 +273,31 @@ void osystem_drawFrozenSceneBackground()
     const float top = flip ? 1.f : 0.f;
     const float bottom = flip ? 0.f : 1.f;
 
-    // Full-screen quad at Z=1000 (same depth as normal background)
-    pVertices->position[0] = 0.f;   pVertices->position[1] = 0.f;   pVertices->position[2] = 1000.f;
+    // Quad at Z=1000 (same depth as normal background): the whole screen,
+    // or smaller around its centre
+    const float x0 = 160.f - 160.f * scale, x1 = 160.f + 160.f * scale;
+    const float y0 = 100.f - 100.f * scale, y1 = 100.f + 100.f * scale;
+    pVertices->position[0] = x0;    pVertices->position[1] = y0;    pVertices->position[2] = 1000.f;
     pVertices->texcoord[0] = 0.f;   pVertices->texcoord[1] = top;
     pVertices++;
 
-    pVertices->position[0] = 320.f; pVertices->position[1] = 200.f; pVertices->position[2] = 1000.f;
+    pVertices->position[0] = x1;    pVertices->position[1] = y1;    pVertices->position[2] = 1000.f;
     pVertices->texcoord[0] = 1.f;   pVertices->texcoord[1] = bottom;
     pVertices++;
 
-    pVertices->position[0] = 320.f; pVertices->position[1] = 0.f;   pVertices->position[2] = 1000.f;
+    pVertices->position[0] = x1;    pVertices->position[1] = y0;    pVertices->position[2] = 1000.f;
     pVertices->texcoord[0] = 1.f;   pVertices->texcoord[1] = top;
     pVertices++;
 
-    pVertices->position[0] = 0.f;   pVertices->position[1] = 0.f;   pVertices->position[2] = 1000.f;
+    pVertices->position[0] = x0;    pVertices->position[1] = y0;    pVertices->position[2] = 1000.f;
     pVertices->texcoord[0] = 0.f;   pVertices->texcoord[1] = top;
     pVertices++;
 
-    pVertices->position[0] = 0.f;   pVertices->position[1] = 200.f; pVertices->position[2] = 1000.f;
+    pVertices->position[0] = x0;    pVertices->position[1] = y1;    pVertices->position[2] = 1000.f;
     pVertices->texcoord[0] = 0.f;   pVertices->texcoord[1] = bottom;
     pVertices++;
 
-    pVertices->position[0] = 320.f; pVertices->position[1] = 200.f; pVertices->position[2] = 1000.f;
+    pVertices->position[0] = x1;    pVertices->position[1] = y1;    pVertices->position[2] = 1000.f;
     pVertices->texcoord[0] = 1.f;   pVertices->texcoord[1] = bottom;
     pVertices++;
 
@@ -309,10 +319,20 @@ void osystem_drawFrozenSceneBackground()
     bgfx::setVertexBuffer(0, &transientBuffer);
     bgfx::setTexture(0, frozenSceneTexUniform, s_frozenSceneTex);
 
-    float fadeParams[4] = { g_fadeLevel, 0.0f, 0.0f, 0.0f };
+    float fadeParams[4] = { brightness, 0.0f, 0.0f, 0.0f };
     bgfx::setUniform(frozenSceneFadeUniform, fadeParams);
 
     submitImageBackground(gameViewId);
+}
+
+void osystem_drawFrozenSceneShrunk(float scale)
+{
+    // Smaller than the screen: black around it, over the game's own
+    // background, drawn first in each frame (it showed around the picture
+    // shrinking away, BUGS.md G92)
+    if (scale < 1.0f)
+        drawFrozenQuad(1.0f, 0.0f);
+    drawFrozenQuad(scale, g_fadeLevel);
 }
 
 

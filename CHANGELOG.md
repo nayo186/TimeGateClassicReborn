@@ -2,6 +2,19 @@
 
 Time Gate: Classic Reborn shares its engine with [Alone in the Dark: Classic Reborn](https://github.com/nayo186/AloneInTheDarkClassicReborn), built on [FITD](https://github.com/yaz0r/FITD) by yaz0r. The history of the engine is in those repositories; this one starts with the first release of *Time Gate*. Each fix is explained, with its cause, in `docs/baseline/BUGS.md` (letter G).
 
+## v1.0.7 (2026-12-07)
+
+Silent menus and the original's transition into the menu, reported by players.
+
+**New**
+
+- Pressing Esc in the game, the picture shrinks towards the centre of the screen until it is gone, then the menu appears, as in the original (G92)
+
+**Fixed**
+
+- The ambient sounds (the clock, the workers at the museum's entrance) kept playing in the Esc menu; now every sound waits, as in the original, and goes on when the menu closes (G91)
+- After dying, the music and the sounds of the game kept playing over the menu; it is now silent, as in the original (G91)
+
 ## v1.0.6 (2026-12-06)
 
 Fixes reported by players: the English Windows SVGA CD, music through your own MIDI synthesizer, a quiet menu and faster camera changes.

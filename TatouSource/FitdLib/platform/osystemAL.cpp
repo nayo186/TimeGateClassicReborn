@@ -607,6 +607,33 @@ void osystem_pauseMusic(bool pause)
         osystem_silenceSystemMidi();
 }
 
+// The game's sounds paused by the menu (handles), to let go of when it closes
+static std::vector<SoLoud::handle> s_soundsPausedForMenu;
+
+void osystem_pauseSoundsForMenu(bool pause)
+{
+    osystem_pauseMusic(pause);
+    if (!gSoloud)
+        return;
+    if (pause)
+    {
+        s_soundsPausedForMenu.clear();
+        for (const ActiveSfx& sfx : g_activeSfx)
+            if (gSoloud->isValidVoiceHandle(sfx.handle) && !gSoloud->getPause(sfx.handle))
+            {
+                gSoloud->setPause(sfx.handle, true);
+                s_soundsPausedForMenu.push_back(sfx.handle);
+            }
+        return;
+    }
+    // Only those still there: a sound stopped meanwhile is not played again
+    for (SoLoud::handle handle : s_soundsPausedForMenu)
+        for (const ActiveSfx& sfx : g_activeSfx)
+            if (sfx.handle == handle)
+                gSoloud->setPause(handle, false);
+    s_soundsPausedForMenu.clear();
+}
+
 bool osystem_isMusicPaused()
 {
     return s_musicPausedForMenu;

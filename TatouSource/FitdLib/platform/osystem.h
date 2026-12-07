@@ -102,6 +102,10 @@
 	void osystem_pauseMusic(bool pause);
 	// True while the music waits for that menu
 	bool osystem_isMusicPaused();
+	// The same menu: the music and every sound of the game wait paused (the
+	// ambient loops, the clock and the workers, played on in it: issue #5,
+	// BUGS.md G91); false lets them go on where they were
+	void osystem_pauseSoundsForMenu(bool pause);
 	// Time Gate's channel of chained sounds (its voices): plays a WAV in the
 	// voices and effects volume, stopping the one before
 	void osystem_playVoice(char* samplePtr, int size);
@@ -242,6 +246,9 @@
 	void osystem_unfreezeSceneForMenu();
 	// Draws the frozen scene behind a menu
 	void osystem_drawFrozenSceneBackground();
+	// The same, at `scale` of its size (1 = the whole screen) around the
+	// centre of the screen, black around it
+	void osystem_drawFrozenSceneShrunk(float scale);
 
 	// Painter's order (Original mode): the objects drawn next use depth slice
 	// `slice` (0 = nearest); -1 = plain depth (BUGS.md V21)
