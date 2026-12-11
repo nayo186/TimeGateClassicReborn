@@ -20,6 +20,7 @@
 #include "vibration.h"
 #include "timeGateVideo.h"
 #include "timeGateSound.h"
+#include "timeGate.h"
 
 // 100 as a new game sets it: a loaded game does not run that script
 int groundLevel = 100;
@@ -3292,12 +3293,26 @@ void processLife(int lifeNum, bool callFoundLife)
             {
                 appendFormated("LM_GAME_OVER ");
 
+                // Time Gate: silent from here, as the original. The sounds
+                // paused for the death video went on during this wait,
+                // before the menu (issue #9, BUGS.md G93)
+                if (g_gameId == TIMEGATE)
+                {
+                    timeGateEndGameSounds();
+                    uiLayer.fill(0);
+                    timeGateFadeOutLastVideo();
+                }
 
                 fadeMusic(0, 0, 0x8000);    // fade out music
                 startChrono(&musicChrono);
 
                 while (evalChrono(&musicChrono) < 120)
                 {
+                    // Time Gate: a black screen, as the original, after its
+                    // death video; what was behind the video showed out of
+                    // place (BUGS.md G93)
+                    if (g_gameId == TIMEGATE)
+                        osystem_drawFrozenSceneShrunk(0.0f);
                     process_events();
                 }
                 FlagGameOver = 1;
@@ -3307,6 +3322,8 @@ void processLife(int lifeNum, bool callFoundLife)
             case LM_WAIT_GAME_OVER:
             {
                 appendFormated("LM_WAIT_GAME_OVER ");
+                if (g_gameId == TIMEGATE)
+                    timeGateEndGameSounds();   // as GAME_OVER (BUGS.md G93)
                 while (key || JoyD || Click)
                 {
                     process_events();

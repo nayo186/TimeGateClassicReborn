@@ -617,16 +617,6 @@ namespace
     }
 
     // The game, new or loaded, until it ends or a coin stops it
-    // The game is over (dead, or a new game or quitting asked): its music and
-    // sounds end, as in the original, whose menu is silent after a game over
-    // (they played on over it: issue #9, BUGS.md G91)
-    void stopGameSounds()
-    {
-        timeGateStopSounds();
-        osystem_stopSample();
-        stopMusic();
-    }
-
     void play(bool newGame)
     {
         timeGateStopSounds();
@@ -1338,6 +1328,16 @@ namespace
     }
 }
 
+// The game is over (dead, or a new game or quitting asked): its music and
+// sounds end, as in the original, whose menu is silent after a game over
+// (they played on over it: issue #9, BUGS.md G91)
+void timeGateEndGameSounds()
+{
+    timeGateStopSounds();
+    osystem_stopSample();
+    stopMusic();
+}
+
 void timeGatePauseMenu()
 {
     ScreenOverPlay screenOverPlay;   // a 4:3 screen in the zoomed aspect ratios (widescreen.cpp)
@@ -1441,12 +1441,12 @@ void startTimeGate()
         {
             FadeOutPhys(16, 0);
             play(true);
-            stopGameSounds();
+            timeGateEndGameSounds();
         }
         else if (coin == kLoad && saveScreen(false))
         {
             play(false);
-            stopGameSounds();
+            timeGateEndGameSounds();
         }
         else if (coin == kVolume)
             volumeScreen();

@@ -5,6 +5,10 @@
 // pictures, its palette and its sound (in the voices and effects volume).
 // Esc, Enter or a button skips it. False if the video is missing
 bool playTimeGateVideo(int number);
+// Right after a video that played to its end: its last picture fades to
+// black in its own colours, as after the death video of the original (issue
+// #9, BUGS.md G93); nothing if it was skipped or the screen changed
+void timeGateFadeOutLastVideo();
 
 #include "palette.h"
 #include <functional>

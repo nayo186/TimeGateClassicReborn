@@ -28,6 +28,7 @@
 #include "settings.h"
 #include "smackerVideo.h"
 
+#include <chrono>
 #include <functional>
 #include <string>
 
@@ -36,6 +37,13 @@
 
 namespace
 {
+    // The colours of the last video that played to its end, whether its
+    // last picture is still on screen and when it ended (timeGateFadeOutLastVideo)
+    palette_t s_lastVideoPalette = {};
+    bool s_lastVideoShown = false;
+    // Real time: the game's clock goes back to where it was before the video
+    std::chrono::steady_clock::time_point s_lastVideoEnd;
+
     const u32 kSignature = 0xAA07;
     const int kWidth = 320;
     const int kHeight = 200;
@@ -469,6 +477,9 @@ namespace
             osystem_stopLastSample();
         while (key || JoyD || Click)
             process_events();
+        s_lastVideoPalette = palette;
+        s_lastVideoShown = !skipped;
+        s_lastVideoEnd = std::chrono::steady_clock::now();
         currentGamePalette = gamePalette;
         setPalette(currentGamePalette);
         g_menuActive = menuWasActive;
@@ -519,6 +530,25 @@ bool decodeTimeGateVideo(int number, const std::function<void(int frame, const u
     }
     wav = wavFile(video.pcm, video.frequency);
     return true;
+}
+
+void timeGateFadeOutLastVideo()
+{
+    // Only just after it: later the game has drawn its room again
+    const bool justEnded = s_lastVideoShown &&
+        std::chrono::steady_clock::now() - s_lastVideoEnd < std::chrono::milliseconds(500);
+    s_lastVideoShown = false;
+    if (!justEnded)
+        return;
+    // Its last picture is still the screen's; shown again in its own colours
+    // (with the game's it showed wrong), then faded to black
+    copyPalette(s_lastVideoPalette, currentGamePalette);
+    setPalette(currentGamePalette);
+    osystem_startFrame();
+    osystem_CopyBlockPhys((unsigned char*)logicalScreen, 0, 0, kWidth, kHeight);
+    osystem_stopFrame();
+    osystem_flip(NULL);
+    FadeOutPhys(16, 0);
 }
 
 bool playTimeGateVideo(int number)

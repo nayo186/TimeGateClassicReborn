@@ -7,3 +7,5 @@ void startTimeGate();
 void timeGatePauseMenu();
 // Time Gate's inventory: the stained glass, the object in 3D, its actions
 void timeGateInventory();
+// The game is over: its music, sounds and voice stop (BUGS.md G91, G93)
+void timeGateEndGameSounds();
