@@ -2,6 +2,14 @@
 
 Time Gate: Classic Reborn shares its engine with [Alone in the Dark: Classic Reborn](https://github.com/nayo186/AloneInTheDarkClassicReborn), built on [FITD](https://github.com/yaz0r/FITD) by yaz0r. The history of the engine is in those repositories; this one starts with the first release of *Time Gate*. Each fix is explained, with its cause, in `docs/baseline/BUGS.md` (letter G).
 
+## v1.0.8 (2026-12-11)
+
+The end of a game as in the original, reported by a player.
+
+**Fixed**
+
+- After the death video, the music and sounds played for a moment before the menu, and a lone "GAME OVER" picture showed in the wrong colours; now it fades to black and the screen stays black and silent until the menu, as in the original (G93)
+
 ## v1.0.7 (2026-12-07)
 
 Silent menus and the original's transition into the menu, reported by players.
