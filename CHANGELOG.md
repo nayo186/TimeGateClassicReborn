@@ -2,6 +2,14 @@
 
 Time Gate: Classic Reborn shares its engine with [Alone in the Dark: Classic Reborn](https://github.com/nayo186/AloneInTheDarkClassicReborn), built on [FITD](https://github.com/yaz0r/FITD) by yaz0r. The history of the engine is in those repositories; this one starts with the first release of *Time Gate*. Each fix is explained, with its cause, in `docs/baseline/BUGS.md` (letter G).
 
+## v1.0.9 (2026-12-16)
+
+Fullscreen on Linux, reported by a player.
+
+**Fixed**
+
+- Linux: fullscreen is now the system's own, as on Windows and macOS. With display scaling or several monitors (for example KDE Plasma on Wayland), the picture was out of place and smaller, and the taskbar stayed over it (G94)
+
 ## v1.0.8 (2026-12-11)
 
 The end of a game as in the original, reported by a player.
