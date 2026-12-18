@@ -2,6 +2,14 @@
 
 Time Gate: Classic Reborn shares its engine with [Alone in the Dark: Classic Reborn](https://github.com/nayo186/AloneInTheDarkClassicReborn), built on [FITD](https://github.com/yaz0r/FITD) by yaz0r. The history of the engine is in those repositories; this one starts with the first release of *Time Gate*. Each fix is explained, with its cause, in `docs/baseline/BUGS.md` (letter G).
 
+## v1.0.10 (2026-12-18)
+
+The game opens on the right monitor on Linux, reported by a player.
+
+**Fixed**
+
+- Linux: the game opens on the same monitor as the launcher. On Wayland (for example KDE Plasma), fullscreen could open on another monitor than the main one. `tatou.log` now lists the monitors, to help if it still happens (G95)
+
 ## v1.0.9 (2026-12-16)
 
 Fullscreen on Linux, reported by a player.

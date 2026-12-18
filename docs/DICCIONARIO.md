@@ -66,6 +66,24 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | `GetStats` | Get statistics |
 | `ResetStats` | Reset statistics |
 
+### `util/smackerVideo.h`
+
+| Función | Para qué sirve |
+| --- | --- |
+| `open` | Reads the header of a whole .SMK file (kept by the reader). False if it is not a Smacker video this reader knows |
+| `width` | — |
+| `height` | — |
+| `frameCount` | — |
+| `frameRate` | Frames per second |
+| `soundRate` | Sound of track 0: samples per second (0 if none), unsigned 8-bit mono |
+| `nextFrame` | Decodes the next frame: its picture (pixels(), palette()) and its sound of track 0, added to sound; without picture only the sound (much faster). False after the last frame or on damaged data |
+| `rewind` | Back to the first frame (the picture and the colours start black again) |
+| `pixels` | width x height colour numbers of the frame decoded last |
+| `palette` | Its 256 colours, 3 bytes each (red, green, blue, 0-255) |
+| `readPalette` | — |
+| `decodeSound` | — |
+| `decodePicture` | — |
+
 ### `util/unpack.h`
 
 | Función | Para qué sirve |
@@ -84,6 +102,7 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | `EndFrame` | End of a frame: draws the menus and the effects and shows the frame |
 | `applyWindowAspectRatio` | Window mode: keeps the window in the shape of the aspect ratio (window thread) |
 | `toggleFullscreen` | Switches between window and fullscreen |
+| `chooseStartDisplay` | Linux: writes the monitors to tatou.log and takes the launcher's one (--display-at x,y) for the window and the first fullscreen (BUGS.md G95) |
 | `osystem_androidHoldInBackground` | Android: while the app is in the background (a call, another app) nothing is drawn; back, bgfx gets the new surface (BUGS.md C87). Window thread, before each frame |
 
 ### `platform/controls.h`
@@ -125,6 +144,7 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | `gameImagePath` | The CD image of a GOG installation (GAME.GOG) or the player's CD; empty for a copy |
 | `gameCuePath` | Its track list (GAME.INS on GOG, GAME.INST on Steam, the player's .cue); empty if none |
 | `gameImageFolder` | The player's CD: the folder of the CD with the game's files ("INDARK", "INDARK2", "INDARK3", "JACK"), read from the image; empty otherwise |
+| `timeGateWindowsInstall` | Time Gate's Windows SVGA edition is the game played (its files copied to a folder, or its CD image), found by selectGameFolder (BUGS.md G72, G81) |
 | `gogInstallFolder` | The GOG or Steam installation's folder (empty for a copy or a CD image) |
 | `startGameFileCheck` | Checks the game's files against the editions we know (Shared/gameFiles.h) in a thread of its own and notes in tatou.log what differs or is missing |
 
@@ -199,6 +219,9 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | `osystem_isChannelPlaying` | True while a channel's sound plays |
 | `osystem_pauseSoundsForVideo` | Before a video of the scripts (Time Gate): stops the sound effects and the voice, and pauses the looping effects and the music |
 | `osystem_resumeSoundsAfterVideo` | After it: the looping effects and the music go on where they were |
+| `osystem_pauseMusic` | Time Gate's Esc menu: the music waits paused while it is open, also through the intro played from it (BUGS.md G88) |
+| `osystem_isMusicPaused` | True while the music waits for that menu |
+| `osystem_pauseSoundsForMenu` | The same menu: the music and every sound of the game wait paused (the ambient loops, the clock and the workers, played on in it: issue #5, BUGS.md G91); false lets them go on where they were |
 | `osystem_playVoice` | Time Gate's channel of chained sounds (its voices): plays a WAV in the voices and effects volume, stopping the one before |
 | `osystem_isVoicePlaying` | True while the sound of osystem_playVoice is playing |
 | `osystem_stopVoice` | Stops the sound of osystem_playVoice |
@@ -213,7 +236,7 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | `osystem_findNarrators` | The narrators with voices: the folders of Voices in the working folder |
 | `osystem_createMask` | Makes the texture of a foreground mask from its 320x200 shape |
 | `osystem_drawMask` | Draws a foreground mask of the camera over the objects behind it |
-| `osystem_drawSpriteLayer` | Draws a 2D drawing (AITD2's sprites) at the current depth slice: `layer` is 320x200 pairs of colour and covered (1). reference: for a part of the background that moves (a camera's 2D animation), its first frame, as `layer`; over a player's picture only the change from it is drawn |
+| `osystem_drawSpriteLayer` | Draws a 2D drawing (AITD2's sprites) at the current depth slice: `layer` is 320x200 pairs of colour and covered (1). reference: for a part of the background that moves (a camera's 2D animation), its first frame, as `layer`; over a player's picture only the change from it is drawn. width x height: a layer of another size over the same screen (Time Gate's Windows edition, 640 x 400, BUGS.md G80) |
 | `osystem_startFrame` | Opens a frame of the renderer (creates its resources the first time) |
 | `osystem_stopFrame` | Empty: the renderer needs nothing at the end of a frame |
 | `osystem_setClip` | Sets the drawing clip rectangle (320x200 coordinates) |
@@ -237,6 +260,8 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | `osystem_listSoundFonts` | Time Gate: how many soundfonts (.sf2) the player put in SoundFonts (made if missing); the list is read again each time |
 | `osystem_soundFontName` | The file name of soundfont `index` of that list |
 | `osystem_setSoundFont` | Plays the music with soundfont `name` of SoundFonts, or with the one that comes with the program if empty, the song going on where it was; false if it cannot be read (the music keeps the one it had) |
+| `osystem_hasSystemMidi` | True if Windows has a MIDI output for the music (never elsewhere) |
+| `osystem_silenceSystemMidi` | No note left sounding on Windows' MIDI output (the music paused) |
 | `osystem_updateSceneSnapshot` | Scene preview capture for pause menu |
 | `osystem_captureScenePreview` | Freezes the scene snapshot for the pause menu preview |
 | `osystem_finalizeScenePreview` | Marks the pause menu preview as ready |
@@ -246,6 +271,7 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | `osystem_freezeSceneForMenu` | Freeze/unfreeze scene snapshot for menu backgrounds |
 | `osystem_unfreezeSceneForMenu` | The scene snapshot follows the game again (menu closed) |
 | `osystem_drawFrozenSceneBackground` | Draws the frozen scene behind a menu |
+| `osystem_drawFrozenSceneShrunk` | The same, at `scale` of its size (1 = the whole screen) around the centre of the screen, black around it |
 | `osystem_windowToGame` | Window position (pixels) to the 320x200 game screen, through the scene rectangle (graphics.aspect leaves black bars); false before the first frame |
 | `osystem_getSceneRect` | Rectangle of the window (pixels) where the play area is drawn: x, y, width, height |
 | `osystem_setPlayView` | A frame of play was drawn (AllRedraw, Alone 1, Jack, Alone 2): the rows of the character on screen (-1: not seen), the rows of everyone moving on screen with it (the scenes of the intro: who comes in) and the camera; the zoomed aspect ratios follow them (widescreen.cpp) |
@@ -329,6 +355,7 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | --- | --- |
 | `loadSettings` | Reads aitd_remaster.cfg (defaults for anything missing) |
 | `saveSettings` | Writes the options and the controls to aitd_remaster.cfg |
+| `resetTouchLayout` | The on-screen controls back where and as big as they are by default, at the default opacity (not saved until saveSettings) |
 
 ### `platform/touchControls.h`
 
@@ -341,6 +368,12 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | `touchControlsAt` | A shown button or the D-pad of the visible controls is at that point of the window (SDL's mouse coordinates). The mouse SDL makes from such a touch must not reach the menus: Start on the right picked Carnby (BUGS.md C79) |
 | `touchControlsHide` | The keyboard or a controller was used: the controls hide until a touch |
 | `touchControlsDraw` | Draws the controls over the game (game thread, inside the ImGui frame) |
+| `touchControlsStartEdit` | Editing them: shown even with the F1 window open; a finger drags a group (it no longer plays) and picks it for its size |
+| `touchControlsEndEdit` | Back to playing with them |
+| `touchControlsSelected` | The group picked while editing (TouchGroup), or -1 |
+| `touchControlsDragging` | While editing: a finger is dragging a group |
+| `touchControlsSelectedHeight` | While editing: height of the picked group's centre, 0 (top) to 1 (bottom), or -1 if none is picked |
+| `touchGroupName` | Name of a group shown while editing ("Stick", "D-pad", "A B X Y"...) |
 
 ### `platform/widescreen.h`
 
@@ -524,6 +557,7 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | `readSprites` | Reads the sprites of a hybrid object |
 | `readAnimations` | Reads the animations of a hybrid object |
 | `AffHyb` | Draws entity `index` of a hybrid object at (X, Y), on its own layer at the current depth slice. referenceIndex: for a camera's 2D animation (a part of the background that moves), the entity of its first frame; over a player's picture only the change from it is drawn (osystem_drawSpriteLayer) |
+| `AffHyb640` | Draws entity `index` of a hybrid made for 640 x 400 (Time Gate's Windows edition, a camera's animation over its 640 picture, BUGS.md G80) |
 
 ### `core/inventory.h`
 
@@ -615,6 +649,7 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | `pointRotate` | Turns a point by the angles of setupPointRotate |
 | `isInViewList` | True if the room is seen from the current camera |
 | `loadCamera` | Loads the camera picture (CAMERAnn.PAK) into the background |
+| `timeGateSecondPicture` | Time Gate: the camera shows its second picture (CYMERAnn.PAK, BUGS.md G40) |
 | `loadMask` | Loads the foreground masks of a camera (Jack and later: MASKnn.PAK) |
 | `maskCoversPixel` | Jack and later: whether mask maskIdx of the camera's viewed room viewedRoom (its place in the camera's list) covers screen pixel (x, y) |
 | `createAITD1Mask` | Builds the foreground masks of the current camera (AITD1: polygons of the camera data) |
@@ -689,9 +724,9 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | Función | Para qué sirve |
 | --- | --- |
 | `playerLife` | The player's life of AITD1, Jack and AITD2, in a variable of their own; null in the other games |
-| `playerLifeValue` | The player's life now in any of the four games (AITD3: the variable its C_VAR 2 names, that of the hero being played); null if unknown |
+| `playerLifeValue` | The player's life now in any game (AITD3 and Time Gate: the variable its C_VAR 2 names, that of the hero being played); null if unknown |
 | `notePlayerHit` | The engine hit the player (animAction.cpp, through vibration.cpp) |
-| `playerHitRecently` | True within a second of that hit: the life the player's script takes then is the hit's (vibration.cpp, AITD3's infinite life in cheats.cpp) |
+| `playerHitRecently` | True within a second of that hit: the life the player's script takes then is the hit's (vibration.cpp, the infinite life of AITD3 and Time Gate in cheats.cpp) |
 | `forgetPlayerHit` | A saved game was loaded: no hit before it counts |
 
 ### `core/renderer.h`
@@ -748,7 +783,7 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | Función | Para qué sirve |
 | --- | --- |
 | `read` | Reads the sprites of a hybrid object's data |
-| `AffSpr` | Draws a sprite at (X, Y) on a 320x200 layer of colour and covered (1) |
+| `AffSpr` | Draws a sprite at (X, Y) on a 320x200 layer of colour and covered (1) Draws a sprite on a layer of two bytes per point (colour, then whether it is covered), width x height points (Time Gate's Windows edition draws its coins' menu on one of 640x400, BUGS.md G79) |
 
 ### `core/startupMenu.h`
 
@@ -796,6 +831,7 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | `startTimeGate` | Time Gate's start: its menu of coins, then the game |
 | `timeGatePauseMenu` | Esc during Time Gate's game: its menu of coins (load, save, new game, quit); Esc again goes back to the game |
 | `timeGateInventory` | Time Gate's inventory: the stained glass, the object in 3D, its actions |
+| `timeGateEndGameSounds` | The game is over: its music, sounds and voice stop (BUGS.md G91, G93) |
 
 ### `core/timeGatePath.h`
 
@@ -818,7 +854,17 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 
 | Función | Para qué sirve |
 | --- | --- |
-| `playTimeGateVideo` | Plays Time Gate's video AN<number>.MUX (the CD's TIMEGATE folder): its pictures, its palette and its sound (in the voices and effects volume). Esc, Enter or a button skips it. False if the video is missing |
+| `playTimeGateVideo` | Plays Time Gate's video AN<number>.MUX (the CD's TIMEGATE folder; in the Windows edition ANIM2D/AN<number>.SMK, BUGS.md G72): its pictures, its palette and its sound (in the voices and effects volume). Esc, Enter or a button skips it. False if the video is missing |
+| `timeGateFadeOutLastVideo` | Right after a video that played to its end: its last picture fades to black in its own colours, as after the death video of the original (issue #9, BUGS.md G93); nothing if it was skipped or the screen changed |
+
+### `core/timeGateWindows.h`
+
+| Función | Para qué sirve |
+| --- | --- |
+| `timeGateCameraEntries` | Where the pieces of a camera are in CAMERAnn or CYMERAnn of the Windows edition; false in GOG's edition (one picture per entry) or for a camera the file does not have |
+| `timeGateCameraPictureEntry` | The entry of a camera's picture in CAMERAnn or CYMERAnn: the camera itself, or where the Windows edition keeps it |
+| `timeGateCameraCount` | How many cameras CAMERAnn or CYMERAnn has: its entries, or the cameras of the Windows edition's table |
+| `timeGateWindowsData` | The game is Time Gate's Windows edition (its CAMERA00 has the table) |
 
 ### `core/track.h`
 
@@ -1005,7 +1051,7 @@ Cada función pública del proyecto con para qué sirve, por capa y archivo. Las
 | Función | Para qué sirve |
 | --- | --- |
 | `path` | The image file |
-| `fileCount` | How many files its first level of folders has |
+| `fileCount` | How many files its folders have |
 | `tracks` | Its tracks, from the track list (empty without one) |
 
 ### `Shared/narrators.h`
